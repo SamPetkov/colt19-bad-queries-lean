@@ -3,6 +3,20 @@
 Companion repository for the preprint *Anytime Query Sub-Optimality of Non-Adaptive First-Order
 Algorithms in Stochastic Least Squares* (Samuil Petkov).
 
+<!-- mathematical-illustration -->
+## Can the next guess be as good as the final answer?
+
+A noisy gradient tells an optimizer which way to step. The point where it asks for that gradient is a *query*. The optimizer can return an average of many queries, even if the queries themselves keep jumping around. Ge and coauthors asked at COLT 2019 whether an algorithm can keep its queries competitive whenever we stop it.
+
+Petkov gives a partial answer for least squares with additive noise of finite support and queries formed from past gradients using fixed matrices and offsets. Compare a query’s worst-case expected excess loss with the best worst-case risk achievable using the same query budget. Without a positive lower bound on curvature, **the ratio is unbounded** for every such algorithm, even arbitrarily late. With positive but unequal curvature bounds the paper proves a strict asymptotic gap. When the bounds coincide, steps proportional to $1/t$ attain the optimal asymptotic ratio. The streaming model with multiplicative noise remains open here.
+
+![On the same noisy quadratic, fixed steps keep the next query at plus or minus one, while harmonic steps follow a running mean and reduce the expected loss.](docs/intuition/motion.gif)
+
+This example shows the equal-curvature exception on $F(w)=w^2/2$ with independent equiprobable gradient errors of $\pm1$, pairing one simulated trajectory with exact expected losses.
+
+[Reproduce the animation](docs/intuition/make_motion.py)
+<!-- /mathematical-illustration -->
+
 ## Contents
 
 | File | What it is |
