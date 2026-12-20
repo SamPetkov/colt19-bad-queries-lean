@@ -1,5 +1,7 @@
 # Lean 4 formalization and scripts for anytime query sub-optimality of non-adaptive algorithms in stochastic least squares
 
+[Hexagon 2612.01041v1](https://hexagonmath.org/2612.01041v1) · [Single-column PDF](reading-edition/main.pdf) · [LaTeX source](reading-edition/main.tex)
+
 Companion repository for the preprint *Anytime Query Sub-Optimality of Non-Adaptive First-Order
 Algorithms in Stochastic Least Squares* (Samuil Petkov).
 

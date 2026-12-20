@@ -1,0 +1,1046 @@
+\documentclass[10pt]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage[margin=1in]{geometry}
+\usepackage{xurl}
+\usepackage[hidelinks,breaklinks=true]{hyperref}
+
+\hypersetup{
+  pdftitle={Anytime Query Sub-Optimality of Non-Adaptive First-Order Algorithms in Stochastic Least Squares},
+  pdfauthor={Samuil Petkov}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\ENN}{\mathbb{R}_{\ge 0\infty}}
+\newcommand{\ofReal}{\operatorname{ofReal}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\calF}{\mathcal{F}}
+\newcommand{\calP}{\mathcal{P}}
+\newcommand{\calW}{\mathcal{W}}
+\newcommand{\PLS}{\mathcal{P}_{\mathrm{LS}}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\op}{\mathrm{op}}
+\newcommand{\rad}{\operatorname{rad}}
+\newcommand{\code}[1]{\textup{\texttt{#1}}}
+\newcommand{\companionrepo}{{\hypersetup{urlcolor=ProofLink}\url{https://github.com/SamPetkov/colt19-bad-queries-lean}}}
+\newcommand{\hashcode}[1]{\textup{\nolinkurl{#1}}}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\newcommand{\frob}[1]{\left\|#1\right\|_{F}}
+
+\title[Anytime Query Sub-Optimality of Non-Adaptive Algorithms]{Anytime Query Sub-Optimality of Non-Adaptive First-Order\\ Algorithms in Stochastic Least Squares}
+
+\author{Samuil Petkov}
+\address{Department of Physics, \'Ecole normale sup\'erieure, Universit\'e PSL, Paris, France}
+\email{samuil.petkov@phys.ens.psl.eu}
+\date{3 December 2026}
+
+\subjclass[2020]{Primary 90C15, 90C25, 68Q32; Secondary 62C20, 62L20, 68V20}
+\keywords{Stochastic convex optimization, stochastic least squares, non-adaptive first-order algorithms, anytime query sub-optimality, block resolvent identity, Hadamard three-lines theorem, Lean 4 formalization}
+
+\usepackage{xcolor}
+\definecolor{CrossRef}{HTML}{174CA0}
+\definecolor{CitationGreen}{HTML}{006955}
+\definecolor{ExternalLink}{HTML}{802F3E}
+\definecolor{ProofLink}{HTML}{693A90}
+\hypersetup{colorlinks=true,linkcolor=CrossRef,citecolor=CitationGreen,urlcolor=ExternalLink,filecolor=ProofLink,pdfborder={0 0 0}}
+\providecommand{\proofhref}[2]{\href{#1}{\textcolor{ProofLink}{#2}}}
+\begin{document}
+
+\begin{abstract}
+We give a partial answer to the least-squares case of the COLT~2019 open problem of Ge, Jain, Kakade, Kidambi, Nagaraj, and Netrapalli (\emph{Do Good Algorithms Necessarily Query Bad Points?}, PMLR~99:3190--3193; \hashcode{solveall:colt-2019-do-good-algorithms-necessarily-query-bad-points}) in an additive-noise model, for arbitrary non-adaptive affine-matrix first-order algorithms on the unconstrained additive-noise stochastic least-squares classes $\PLS(d, \mu, L, D, \sigma)$ (with finite-support noise laws) under Ge et al.'s Assumption~(3) ($\E[\langle \nabla f(w^*;\xi), v\rangle^2] \le \sigma^2 \langle v, \nabla^2 F(w^*) v\rangle$). The answer is affirmative for smooth least squares ($\mu = 0$), in the strong sense of unbounded sub-optimality; affirmative only in the weaker sense $\limsup > 1$ for $0 < \mu < L$; and negative at $\kappa = L/\mu = 1$ ($\mu = L$). This does not resolve the full open problem: the streaming (multiplicative-noise) least-squares oracle of Ge et al., the constrained single-projection case, its non-smooth stochastic convex optimization case and its gradient-norm case are not resolved here, and the condition-number gap is not closed (for fixed $d$ our Lean-verified growth bound $L/\mu \le 2(2Vd)^{4Vd-1}$ yields, by an elementary inversion that is not formalized, only $\Omega(\log\kappa / (d \log\log\kappa))$); see Remark~\ref{rem:scope}(iv). Unlike prior lower bounds limited to vanilla stochastic gradient descent (SGD) where past gradient weights cannot depend on the current time index $t$, our results apply without scale-invariance, stationarity, scalar-weight, or zero-offset restrictions to every non-adaptive rule $w_k = b_k + \sum_{j<k} A_{k,j} g_j$ ($b_k \in \R^d$, $A_{k,j} \in \R^{d\times d}$).
+
+For every dimension $d \ge 1$ and parameters $L, D, \sigma > 0$, letting $R_t^*(\mu)$ denote the minimax expected excess-risk rate after $t$ oracle calls over all randomized adaptive $t$-query algorithms and $\mathcal{E}_t(\mathrm{alg}, \mu)$ the worst-case expected excess risk of the $t$-th query of $\mathrm{alg}$ over $\PLS(d, \mu, L, D, \sigma)$, we prove, and machine-check in Lean~4 for the finite-support model of Definition~\ref{def:model} (\code{Proof.lean}, 8{,}335 lines, available at \companionrepo; declaration \code{SolveAll.\allowbreak NonAdaptiveAlgorithmsQueryBadPoints}, strictly standard axioms \code{[propext, Classical.\allowbreak choice, Quot.\allowbreak sound]}):
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+  \item \emph{Minimax nondegeneracy:} $0 < R_t^*(\mu) < \infty$ for all $t \ge 1$ and $0 \le \mu \le L$ (exported for $\mu = 0$, $0 < \mu < L$, and $\mu = L$), established via constant-step Polyak--Ruppert averaged SGD ($\eta = 1/L$) and a fixed-support Bernoulli Le~Cam lower bound.
+  \item \emph{Smooth least squares ($\mu = 0$):} Every non-adaptive algorithm incurs an unbounded anytime sub-optimality gap---for every $C \in \R$ and $T_0 \in \N$ there exists $t \ge \max(T_0, 1)$ with $\mathcal{E}_t(\mathrm{alg}, 0) > C R_t^*(0)$, and $\limsup_{t\to\infty} \mathcal{E}_{t+1}(\mathrm{alg}, 0) / R_{t+1}^*(0) = \infty$.
+  \item \emph{Strongly convex least squares ($0 < \mu < L$, $\kappa = L/\mu > 1$):} Every non-adaptive algorithm satisfies both an explicit dimension-independent strict $> 1$ separation,
+  \[
+    \limsup_{t\to\infty} \frac{\mathcal{E}_{t+1}(\mathrm{alg}, \mu)}{R_{t+1}^*(\mu)} \;\ge\; 1 + \frac{(1 - \mu/L)^2}{36} \;>\; 1,
+  \]
+  proved via an elementary block-resolvent trace obstruction, and an unbounded condition-number obstruction for fixed dimension $d$: whenever $\limsup_{t\to\infty} \mathcal{E}_{t+1}(\mathrm{alg}, \mu) / R_{t+1}^*(\mu) < V$ with $V \ge 1$, one must have $L/\mu \le 2 (2 V d)^{4 V d - 1}$, proved via a finite-block Mellin-resolvent operator and a self-contained $5$-point discrete Laplacian Hadamard three-lines theorem.
+  \item \emph{Exact asymptotic optimality at $\kappa = 1$ ($\mu = L$):} Explicit harmonic-stepsize non-adaptive SGD achieves exact zero bias, $\mathcal{E}_{k+1}(\mathrm{alg}, L) = \sigma^2 d / (2k)$ ($k \ge 1$), and exact asymptotic ratio $\limsup_{t\to\infty} \mathcal{E}_{t+1}(\mathrm{alg}, L) /\allowbreak R_{t+1}^*(L) = 1$, established via an elementary finite-sum discrete van~Trees lower bound matching the Polyak--Ruppert leading constant $\sigma^2 d / (2t)$ and proving that strict $> 1$ separation (Claim~(II)) fails at $\kappa = 1$.
+\end{enumerate}
+We also clarify the logical separation between smooth/strongly convex least squares and unconstrained non-smooth stochastic convex optimization (where Primal Averaging / Anytime Online-to-Batch methods already refute unbounded blow-up) and record the remaining open sub-cases. The extension from finite-support noise laws and discrete randomization to general laws is argued in prose (Remark~\ref{rem:scope}(i)) and is not formalized.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction, Problem Formulation, and Main Results}\label{sec:intro}
+
+In stochastic convex optimization (SCO), one minimizes a convex expectation $F(w) = \E_{\xi \sim D}[f(w; \xi)]$ over a closed convex domain $\calW \subseteq \R^d$ using a stochastic first-order oracle~\cite{RobbinsMonro1951,NemirovskyYudin1983} that, when queried at $w_t \in \calW$, returns an unbiased gradient estimate $g_t = \nabla f(w_t; \xi_t)$ with $\E[g_t \mid \calF_{t-1}, w_t] = \nabla F(w_t)$. Classical stochastic approximation theory shows that Polyak--Ruppert iterate-averaged stochastic gradient descent (SGD)~\cite{Ruppert1988,PolyakJuditsky1992,BachMoulines2013} achieves minimax-optimal excess risk $R_t^*$ in an \emph{anytime} sense: its averaged output $\hat w_t = \frac{1}{t}\sum_{j=1}^t z_j$ attains $O(R_t^*)$ simultaneously for all horizons $t \ge 1$, while the individual \emph{query points} $z_t$ at which the oracle is called remain far noisier.
+
+At COLT~2019, Ge, Jain, Kakade, Kidambi, Nagaraj, and Netrapalli~\cite{GeCOLT2019} (see also the third-party SolveAll restatement~\cite{SolveAllCOLT19}, a login-gated page accessed in 2026, which introduces the affine-matrix class and the quantitative Claims~(I)--(II) paraphrased below) asked whether this separation between good output estimates and bad query points is information-theoretically unavoidable for \emph{general non-adaptive} first-order algorithms---algorithms that are permitted to query arbitrary deterministic linear (or affine-matrix) combinations of all past observed stochastic gradients,
+\begin{equation}\label{eq:nonadapt-informal}
+  w_t \;=\; \Pi_{\calW}\!\left(b_t + \sum_{j=1}^{t-1} A_{t,j} g_j\right)
+  \qquad \text{(or, on } \calW = \R^d \text{ in~\cite{GeCOLT2019}, } w_t = \sum_{j < t} \alpha_j^{(t)} g_j\text{)},
+\end{equation}
+where the coefficients may depend arbitrarily on both the query index $t$ and the past index $j < t$ (as well as known class parameters), but not on the realized oracle randomness. Unlike vanilla SGD ($A_{t,j} = -\eta_j I_d$, independent of $t$), a non-adaptive algorithm can re-weight its entire gradient history at every step $t$---for example, querying running averages of past iterates directly.
+
+\subsection{Disambiguating Problem Classes, Quantifiers, and Prior Art}\label{subsec:prior-art}
+
+A careful comparison of the primary COLT~2019 paper~\cite{GeCOLT2019} with the upstream SolveAll specification~\cite{SolveAllCOLT19} reveals structural distinctions that govern the truth value of the open problem across different SCO classes:
+
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+  \item \emph{Claim~(I) vs.\ Claim~(II) are logically inequivalent.} The SolveAll statement~\cite{SolveAllCOLT19} asks two assertions presented as ``Equivalently'':
+  \begin{itemize}[leftmargin=1.5em,nosep]
+    \item \textbf{Claim~(I) (Unbounded blow-up, $\limsup = \infty$):} For every non-adaptive algorithm and every $C < \infty$, there exist arbitrarily large $t$ with $\sup_{(F,D)\in\calP}\E[F(w_t) - F(w^*)] > C R_t^*$.
+    \item \textbf{Claim~(II) (Strict $> 1$ asymptotic separation):} $\limsup_{t\to\infty} \bigl(\sup_{(F,D)\in\calP}\E[F(w_t) - F(w^*)] / R_t^*\bigr) > 1$.
+  \end{itemize}
+  These two claims are not equivalent in general, and their truth values split sharply by problem class $\calP$.
+
+  \item \emph{Bullet~1 of~\cite{GeCOLT2019} (non-smooth SCO under uniform variance Assumption~(2)), in its unconstrained version: Claim~(I) is already refuted in prior art.} For \emph{vanilla} SGD ($A_{t,j} = -\eta_j I_d$), Shamir and Zhang~\cite{ShamirZhang2013} gave an $O(\log(T)/\sqrt{T})$ anytime last-iterate bound, Harvey, Liaw, Plan, and Randhawa~\cite{Harvey2019} proved tight lower bounds for deterministic GD with the standard $1/\sqrt{t}$ (convex) and $1/t$ (strongly convex) schedules, $\Omega(\log(T)/\sqrt{T})$ and $\Omega(\log(T)/T)$ respectively (see also Zamani and Glineur~\cite{ZamaniGlineur2025} on exact last-iterate rates of the deterministic subgradient method), Jain, Nagaraj, and Netrapalli~\cite{Jain2019} achieved fixed-horizon optimality and posed the anytime vanilla-SGD conjecture, and Kornowski and Shamir~\cite{KornowskiShamir2026} recently resolved that conjecture for vanilla GD/SGD by establishing the tight anytime rate $\Theta(\sqrt{\log(T)/T})$ (Theorems~3 and~5 of~\cite{KornowskiShamir2026}). Crucially, however, vanilla GD/SGD forbids re-weighting past gradients as $t$ varies. For \emph{general non-adaptive} algorithms on unconstrained $\R^d$, Quasi-Monotone / Primal Averaging / Anytime Online-to-Batch methods---developed by Nesterov and Shikhman~\cite{NesterovShikhman2015}, Tao, Pan, Wu, and Tao~\cite{Tao2020}, Cutkosky~\cite{Cutkosky2019}, Tao, Li, Pan, and Tao~\cite{Tao2021}, Kungurtsev and Shikhman~\cite{KungurtsevShikhman2021}, Li, Liu, and Orabona~\cite{LiLiuOrabona2022} (last iterate of FTRL-based SGD with momentum), and Defazio et al.~\cite{Defazio2024}---evaluate gradients directly at averaged iterates and achieve $O(R_t^*)$ for all $t \ge 1$ without any $\log t$ factor, refuting Claim~(I) on unconstrained non-smooth SCO. (As an unformalized computational companion outside \code{Proof.lean}, our companion script \hashcode{scout.py} (available at \companionrepo) checks explicitly that unconstrained Cutkosky Algorithm~1 + FTRL satisfies $\E[F(w_t) - F(w^*)] \le \sqrt{2} G D / \sqrt{t}$ and unconstrained Cutkosky Algorithm~2 + FTL with $\alpha_k = k$ satisfies a diameter-free bound $\le \frac{28}{13} G^2 / (\mu (t+1))$ by retaining the strong-convexity Jensen slack.)
+
+  \item \emph{Bullet~2 of~\cite{GeCOLT2019} (streaming least squares under Assumption~(3)): genuinely open for general non-adaptive algorithms.} Bullet~2 refers to the streaming least-squares setting of~\cite{GeNeurIPS2019}, whose oracle $g = (\langle w, x\rangle - y)x$ has multiplicative noise; \cite{GeNeurIPS2019} prove their lower bounds in an additive-noise model and transfer them to the streaming oracle by an SGD-specific argument (Lemma~11 there). This paper works only in the additive-noise model (Definition~\ref{def:model}); the streaming oracle is left open (Remark~\ref{rem:scope}(iv)(d)). Under Assumption~(3) of~\cite{GeCOLT2019} ($\E[\nabla f(w^*;\xi)\nabla f(w^*;\xi)^\top] \preceq \sigma^2 \nabla^2 F(w^*)$), Ge, Kakade, Kidambi, and Netrapalli~\cite{GeNeurIPS2019} (Theorems~4, 15, and~17) proved an $\Omega(\kappa / \log(\kappa + 1))$ anytime lower bound for \emph{vanilla SGD} on strongly convex least squares (both for streaming and additive-noise oracles), where their condition number is $\kappa = R^2/\mu$, with $R^2$ the fourth-moment constant of the covariates. Nothing in~\cite{GeNeurIPS2019} or~\cite{KornowskiShamir2026} ruled out general non-adaptive linear combinations $w_t = b_t + \sum_{j<t} A_{t,j} g_j$. Indeed, on fixed-$\kappa$ strongly convex least squares, Claim~(I) is \emph{false} for any fixed finite $\kappa$ (a standard observation outside \code{Proof.lean}: even vanilla SGD with $\eta_t = 1/(\mu t)$ keeps the asymptotic ratio bounded by a finite function of $\kappa$), and our companion scripts (\hashcode{scout.py} and \hashcode{explore_verify_final.py}, likewise not formalized in \code{Proof.lean}) exhibit an explicit $2$-pole $O(1)$-memory non-adaptive recursion whose variance ratio is numerically $\le \frac{5}{4}\sqrt{\kappa}$ on a $25$-point grid of $\lambda \in [\mu, L]$ (the bias part is not included in this bound), i.e.\ numerically well below Ge et al.'s $\Omega(\kappa/\log\kappa)$ vanilla-SGD lower bound.
+\end{enumerate}
+
+The main contribution of this paper is a partial answer to the least-squares case of the COLT~2019 problem in an additive-noise model, formally verified for the finite-support model of Definition~\ref{def:model} (not the full problem; see Remark~\ref{rem:scope}(iv) for the streaming-oracle, constrained, non-smooth, gradient-norm and condition-number-gap cases that remain open) for \emph{all} non-adaptive affine-matrix algorithms $w_k = b_k + \sum_{j<k} A_{k,j} g_j$ on the unconstrained additive-noise least-squares classes $\PLS(d, \mu, L, D, \sigma)$ under Ge et al.'s Assumption~(3): we prove \emph{both} Claim~(I) and Claim~(II) ($\limsup = \infty$) in the smooth regime $\mu = 0$, \emph{both} an explicit dimension-independent Claim~(II) lower bound $\ge 1 + (1 - \mu/L)^2/36 > 1$ and an unbounded $\kappa$-growth obstruction $L/\mu \le 2(2Vd)^{4Vd-1}$ (for fixed $d$) in the strongly convex regime $0 < \mu < L$, and exact asymptotic optimality ($\limsup = 1$) at $\kappa = 1$ ($\mu = L$), proving that strict $> 1$ separation fails at $\kappa = 1$. Thus, in this model, the answer is affirmative at $\mu = 0$, affirmative only in the weaker $\limsup > 1$ sense of Claim~(II) for $0 < \mu < L$ (where Claim~(I) fails by the unformalized observation in~(c) above), and negative at $\mu = L$.
+
+\subsection{Authoritative Formal Model}\label{subsec:model}
+
+We adopt the exact mathematical definitions formalized in \code{Proof.lean} (Section~1, lines~217--431). Throughout, we work on the unconstrained closed convex domain $\calW = \R^d$ ($d \ge 1$), where $\Pi_{\calW} = \id$, and use $\ENN = [0, \infty]$ with $\ofReal(x) := \max(x, 0)$ to handle suprema, infima, and $\limsup$ without real-valued truncation artifacts. Write $\norm{v}_2^2 := \sum_{i=1}^d v_i^2$ for $v \in \R^d$ and $\frob{A}^2 := \sum_{i,j=1}^d A_{ij}^2$ for $A \in \R^{d\times d}$.
+
+\begin{definition}[Stochastic convex instances, least-squares class, and algorithms]\label{def:model}
+Fix $d \ge 1$.
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+  \item A \emph{stochastic convex optimization instance} $P = (\Xi, p, f, \nabla f, w^*)$ (\code{StochConvexProblem d}) consists of a finite support type $\Xi$, probability weights $p : \Xi \to \R_{\ge 0}$ with $\sum_{\xi\in\Xi} p(\xi) = 1$, a sample loss $f : \R^d \times \Xi \to \R$ whose Fr\'echet derivative at every $(w, \xi)$ is $h \mapsto \langle \nabla f(w; \xi), h\rangle$, a convex expected objective $F(w) := \sum_{\xi\in\Xi} p(\xi) f(w; \xi)$, and a global minimizer $w^* \in \arg\min_{w\in\R^d} F(w)$. Its excess risk is $P.\mathrm{excess}(w) := F(w) - F(w^*) \ge 0$.
+  \item Given $\mu, L, D, \sigma \in \R$, the \emph{canonical additive-noise stochastic least-squares class} $\PLS(d, \mu, L, D, \sigma)$ (predicate \code{InLSClass} with parameters $d, \mu, L, D, \sigma$) consists of all instances $P$ for which there exist $H, Q \in \R^{d\times d}$, eigenvalues $\mathrm{eig}_1, \dots, \mathrm{eig}_d \in \R$, and noise vectors $\varepsilon : \Xi \to \R^d$ satisfying:
+  \begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+    \item $Q^\top Q = Q Q^\top = I_d$ and $H = Q^\top \operatorname{diag}(\mathrm{eig}) Q$ with $0 < \mathrm{eig}_i$ and $\mu \le \mathrm{eig}_i \le L$ for all $i \in \{1, \dots, d\}$ (symmetric positive-definite Hessian $\mu I_d \preceq H \preceq L I_d$, $H \succ 0$);
+    \item $\norm{w^*}_2^2 \le D^2$;
+    \item $F(w) - F(w^*) = \frac{1}{2}\langle w - w^*, H(w - w^*)\rangle$ for all $w \in \R^d$;
+    \item $\nabla f(w; \xi) = H(w - w^*) - \varepsilon(\xi)$ for all $w \in \R^d$ and $\xi \in \Xi$;
+    \item $\sum_{\xi\in\Xi} p(\xi) \varepsilon(\xi) = 0$ and $\sum_{\xi\in\Xi} p(\xi) \langle \varepsilon(\xi), v\rangle^2 \le \sigma^2 \langle v, H v\rangle$ for all $v \in \R^d$ (Ge et al.'s Assumption~(3)~\cite{GeCOLT2019}).
+  \end{enumerate}
+  \item A \emph{deterministic adaptive $t$-query first-order algorithm} $A$ (\code{FirstOrderAlgorithm d t}) specifies causal query maps $q_k : (\R^d)^k \to \R^d$ ($0 \le k < t$) and an output map $\mathrm{out} : (\R^d)^t \to \R^d$. Along an i.i.d.\ trajectory $\boldsymbol{\xi} = (\xi_0, \dots, \xi_{t-1}) \in \Xi^t$ with probability $p^{\otimes t}(\boldsymbol{\xi}) := \prod_{j=0}^{t-1} p(\xi_j)$, it recursively observes $g_k = \nabla f(q_k(g_0, \dots, g_{k-1}); \xi_k)$, outputs $\hat w_t(\boldsymbol{\xi}) = \mathrm{out}(g_0, \dots, g_{t-1})$, and has expected excess risk $\mathrm{detRisk}(A, P) := \sum_{\boldsymbol{\xi}\in\Xi^t} p^{\otimes t}(\boldsymbol{\xi})\,(F(\hat w_t(\boldsymbol{\xi})) - F(w^*))$. A \emph{randomized adaptive $t$-query algorithm} $\tilde A$ (\code{RandFirstOrderAlgorithm d t}) is a discrete probability mixture over a seed type $S$ with weights $w_s \in \ENN$ ($\sum'_s w_s = 1$) and deterministic components $A_s$, with risk $\mathrm{randRisk}(\tilde A, P) := \sum'_s w_s \cdot \ofReal(\mathrm{detRisk}(A_s, P))$. For any problem class $\mathcal{C}$, the \emph{$t$-query minimax rate} is
+  \[
+    R_t^*(\mathcal{C}) \;:=\; \inf_{\tilde A} \sup_{P \in \mathcal{C}} \mathrm{randRisk}(\tilde A, P) \;\in\; \ENN.
+  \]
+  \item A \emph{non-adaptive algorithm} $\mathrm{alg} = (b, A)$ (\code{NonAdaptiveAlgorithm d}) consists of deterministic vectors $b_k \in \R^d$ and deterministic matrices $A_{k,j} \in \R^{d\times d}$ ($k, j \in \N$). On an instance $P$ and trajectory $\boldsymbol{\xi}$, its $(k+1)$-th query ($0$-based index $k$) is defined recursively by
+  \[
+    w_k(\boldsymbol{\xi}) \;:=\; b_k + \sum_{j=0}^{k-1} A_{k,j}\,\nabla f(w_j(\boldsymbol{\xi}); \xi_j).
+  \]
+  For $t \ge 1$, the expected excess risk of the $t$-th query $w_{t-1}$ (which uses $t - 1$ past gradients) is $\mathrm{queryRisk}(\mathrm{alg}, P, t) := \sum_{\boldsymbol{\xi} \in \Xi^{t-1}} p^{\otimes (t-1)}(\boldsymbol{\xi})\,(F(w_{t-1}(\boldsymbol{\xi})) - F(w^*))$, and its worst-case risk over $\mathcal{C}$ is
+  \[
+    \mathcal{E}_t(\mathrm{alg}, \mathcal{C}) \;:=\; \sup_{P \in \mathcal{C}} \ofReal\bigl(\mathrm{queryRisk}(\mathrm{alg}, P, t)\bigr) \;\in\; \ENN.
+  \]
+\end{enumerate}
+\end{definition}
+
+When $d, L, D, \sigma$ are fixed, we abbreviate $\PLS(\mu) := \PLS(d, \mu, L, D, \sigma)$, $R_t^*(\mu) := R_t^*(\PLS(\mu))$, and $\mathcal{E}_t(\mathrm{alg}, \mu) := \mathcal{E}_t(\mathrm{alg}, \PLS(\mu))$. Note that $\PLS(\mu)$ also satisfies Ge et al.'s uniform variance Assumption~(2) with constant $\sigma^2 L d$, since $\E[\norm{\varepsilon}_2^2] = \sum_{i=1}^d \E[\langle\varepsilon, e_i\rangle^2] \le \sigma^2 \tr(H) \le \sigma^2 L d$.
+
+\subsection{Main Theorem}\label{subsec:main-thm}
+
+Our main result corresponds to the Lean~4 top-level theorem \code{SolveAll.\allowbreak NonAdaptive\allowbreak Algorithms\allowbreak Query\allowbreak BadPoints} (\code{Proof.lean}, lines~8274--8333); in Lean, part~(5) is stated existentially ($\exists\,\mathrm{alg}$), and the witness supplied in the proof is the harmonic-stepsize algorithm \code{sgdHarmonic}.
+
+\begin{theorem}[Additive-Noise Stochastic Least Squares]\label{thm:main}
+Let $d \ge 1$ be an integer and let $L > 0$, $D > 0$, and $\sigma > 0$. Then:
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+  \item \emph{Smooth minimax nondegeneracy ($\mu = 0$):} For every $t \ge 1$,
+  \[
+    0 \;<\; R_t^*(0) \;<\; \infty.
+  \]
+  \item \emph{Claim~(I) --- Unbounded blow-up for smooth least squares ($\mu = 0$):} For every non-adaptive algorithm $\mathrm{alg}$, every constant $C \in \R$, and every horizon $T_0 \in \N$, there exists $t \ge \max(T_0, 1)$ such that
+  \[
+    \ofReal(C)\cdot R_t^*(0) \;<\; \mathcal{E}_t(\mathrm{alg}, 0).
+  \]
+  \item \emph{Claim~(II) --- Infinite asymptotic ratio for smooth least squares ($\mu = 0$):} For every non-adaptive algorithm $\mathrm{alg}$,
+  \[
+    \limsup_{t \to \infty} \frac{\mathcal{E}_{t+1}(\mathrm{alg}, 0)}{R_{t+1}^*(0)} \;=\; \infty \quad (> 1).
+  \]
+  \item \emph{Strongly convex least squares ($0 < \mu < L$, $\kappa = L/\mu > 1$):} For every $\mu \in (0, L)$:
+  \begin{enumerate}[label=(\alph*),leftmargin=*]
+    \item $0 < R_t^*(\mu) < \infty$ for every $t \ge 1$;
+    \item \emph{(Tier~1: Dimension-independent strict $> 1$ separation)} Every non-adaptive algorithm $\mathrm{alg}$ satisfies
+    \[
+      \ofReal\!\left(1 + \frac{(1 - \mu / L)^2}{36}\right) \;\le\; \limsup_{t \to \infty} \frac{\mathcal{E}_{t+1}(\mathrm{alg}, \mu)}{R_{t+1}^*(\mu)};
+    \]
+    \item \emph{(Tier~2: Unbounded $\kappa$-growth obstruction)} For every non-adaptive algorithm $\mathrm{alg}$ and every $V \ge 1$, if
+    \[
+      \limsup_{t \to \infty} \frac{\mathcal{E}_{t+1}(\mathrm{alg}, \mu)}{R_{t+1}^*(\mu)} \;<\; \ofReal(V),
+    \]
+    then
+    \[
+      \frac{L}{\mu} \;\le\; 2 (2 V d)^{4 V d - 1}.
+    \]
+  \end{enumerate}
+  \item \emph{Exact asymptotic optimality at $\kappa = 1$ ($\mu = L$):} One has $0 < R_t^*(L) < \infty$ for every $t \ge 1$, and there exists an explicit non-adaptive algorithm $\mathrm{alg}$ (namely harmonic-stepsize SGD, $b_k = 0$ and $A_{k,j} = -\frac{1}{L(j+1)} I_d$ for $j < k$) such that for every $k \ge 1$,
+  \[
+    \mathcal{E}_{k+1}(\mathrm{alg}, L) \;=\; \ofReal\!\left(\frac{\sigma^2 d}{2 k}\right),
+    \qquad\text{and}\qquad
+    \limsup_{t \to \infty} \frac{\mathcal{E}_{t+1}(\mathrm{alg}, L)}{R_{t+1}^*(L)} \;=\; 1.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Conservativeness, Scope Boundaries, and Open Sub-Cases]\label{rem:scope}
+Four clarifying observations delimit the exact mathematical scope of Theorem~\ref{thm:main} (note that Remarks~(i)--(iv) below are mathematical/literature commentary and are not formalized in \code{Proof.lean}):
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+  \item \emph{Finite-support oracles and discrete randomization (transfer argument outside \code{Proof.lean}).} Restricting $\Xi$ to finite support shrinks the problem class ($\PLS^{\mathrm{fin}} \subset \PLS^{\mathrm{all}}$), which makes all lower bounds on the numerator $\mathcal{E}_t(\mathrm{alg}, \mu)$ \emph{stronger} ($\mathcal{E}_t(\mathrm{alg}, \PLS^{\mathrm{all}}) \ge \mathcal{E}_t(\mathrm{alg}, \PLS^{\mathrm{fin}})$). Although shrinking the class could in principle decrease $R_t^*$ in the denominator, our lower bounds on $\mathcal{E}_t / R_t^*$ (parts~(2)--(4)) use no quantitative lower bound on $R_t^*$ (part~(3) uses only $R_t^* > 0$, which persists on the larger class since enlarging the class can only increase $R_t^*$); they use the Polyak--Ruppert \emph{upper bound} (Proposition~\ref{prop:pr-upper}), whose proof requires only zero mean, independence, and $\operatorname{Cov}(\varepsilon) \preceq \sigma^2 H$ (never finiteness of $\Xi$), so the same Polyak--Ruppert upper bound governs $R_t^*(\PLS^{\mathrm{all}})$ and hence all lower bounds in parts~(2)--(4) transfer verbatim to arbitrary measurable oracle spaces. Likewise, restricting randomized adaptive algorithms to discrete seed mixtures can only \emph{increase} $R_t^*$, making every lower bound on $\mathcal{E}_t / R_t^*$ stronger, while our pointwise deterministic Le~Cam and discrete van~Trees lower bounds imply identical positive lower bounds on $R_t^*$ (and hence $\limsup = 1$ in part~(5), since $\mathrm{alg}_{\mathrm{harm}}$'s upper bound in Proposition~\ref{prop:sharpness} also uses only zero mean, independence, and Assumption~(3)) over arbitrary measurable randomizations.
+  \item \emph{Two-eigenvalue mechanism and growth rate.} Both parts~(4)(b) and~(4)(c) require only two isotropic curvatures $\lambda \in \{\mu, L\}$ inside $\PLS(\mu)$. Inverting $L/\mu \le 2(2Vd)^{4Vd-1}$ shows that for fixed $d$ and $\kappa = L/\mu \to \infty$, any non-adaptive algorithm must have asymptotic sub-optimality ratio $\Omega\!\left(\frac{\log \kappa}{d \log\log \kappa}\right)$ (and, taking $\kappa \to \infty$ inside $\PLS(0)$, forces $\limsup = \infty$ for every fixed $d \ge 1$). Note that in part~(4)(c), the hypothesis $V \ge 1$ is non-restrictive because part~(4)(b) already forces $\limsup > 1$.
+  \item \emph{Analytic/computational upper-bound complement (not formalized in \code{Proof.lean}).} For fixed finite $\kappa = L/\mu > 1$, the companion scripts \hashcode{scout.py} and \hashcode{explore_verify_final.py} construct an explicit $2$-state $O(1)$-memory non-adaptive recursion realizing the $2$-pole log-time transfer function $\phi(s) = \bigl(\frac{s+1/2}{s+\sqrt{\kappa}-1/2}\bigr)^2$, whose exact $2\times 2$ Lyapunov variance recursion, evaluated on a $25$-point geometric grid of $\lambda \in [\mu, L]$, stays bounded by $\le \frac{5}{4}\sqrt{\kappa}\,\frac{\sigma^2}{2t}$ (tested up to $\kappa = 1024$, $T = 50{,}000$; the bias part is not included in this bound). This complement is \emph{not} proved in \code{Proof.lean} and is cited solely to explain why Claim~(I) fails at fixed finite $\kappa$ and why tightening the continuum lower bound to $\Omega(\sqrt{\kappa})$ is the natural next target.
+  \item \emph{Explicitly open sub-cases not claimed by Theorem~\ref{thm:main}.} Five related questions remain open: (a) Claim~(II) ($\limsup > 1$) for unconstrained non-smooth SCO (Bullet~1 of~\cite{GeCOLT2019}); (b) constrained single-outer-projection SCO on bounded $\calW \subsetneq \R^d$ ($w_t = \Pi_{\calW}(b_t + \sum A_{t,j} g_j)$, which excludes averaged-projection Primal Averaging); (c) Bullet~3 of~\cite{GeCOLT2019} on anytime gradient norm $\norm{\nabla F(w_t)}$ (cf.\ fixed-horizon results~\cite{AllenZhu2018,Foster2019}); (d) the rank-$1$ multiplicative streaming least-squares oracle $g_t = (\langle w_t, x_t\rangle - y_t) x_t$; and (e) closing the gap on continuum $\PLS(\mu)$ between our $\Omega\!\left(\frac{\log\kappa}{d\log\log\kappa}\right)$ two-eigenvalue lower bound and the conjectured $\Omega(\sqrt{\kappa})$ continuum lower bound.
+\end{enumerate}
+\end{remark}
+
+\section{Concrete Test Instances and Minimax Rate Bounds}\label{sec:minimax}
+
+We introduce two concrete isotropic quadratic families inside $\PLS(d, \mu, L, D, \sigma)$ and prove matching finite-sample upper and lower bounds establishing $0 < R_t^*(\mu) < \infty$.
+
+\subsection{Rademacher and Fixed-Support Bernoulli Least-Squares Instances}\label{subsec:instances}
+
+Write $\rad(b) := +1$ if $b = \mathrm{true}$ and $-1$ if $b = \mathrm{false}$.
+
+\begin{definition}[Concrete test instances]\label{def:instances}
+Fix $d \ge 1$, $\lambda > 0$, and $\sigma \in \R$.
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+  \item \emph{Rademacher isotropic instance $P_{\mathrm{rad}}(\lambda, w^*)$} (\code{rademacherLSInstance}): Let $\Xi = \{\mathrm{false}, \mathrm{true}\}^d$ carry the uniform law $p(\xi) = 2^{-d}$, and set
+  \[
+    f(w; \xi) := \frac{\lambda}{2}\norm{w - w^*}_2^2 - \sum_{i=1}^d \sigma\sqrt{\lambda}\,\rad(\xi_i)\,w_i,
+    \qquad
+    \nabla f(w; \xi)_i := \lambda(w_i - w^*_i) - \sigma\sqrt{\lambda}\,\rad(\xi_i).
+  \]
+  By coordinate sign-flip symmetry, $\E[\rad(\xi_i)] = 0$ and $\E[\rad(\xi_i)\rad(\xi_j)] = \mathbf{1}_{i=j}$, so $F(w) = \frac{\lambda}{2}\norm{w - w^*}_2^2$, $\E[\varepsilon] = 0$, and $\E[\langle \varepsilon, v\rangle^2] = \sigma^2 \lambda \norm{v}_2^2 = \sigma^2 \langle v, (\lambda I_d) v\rangle$. Hence $P_{\mathrm{rad}}(\lambda, w^*) \in \PLS(d, \mu, L, D, \sigma)$ whenever $\mu \le \lambda \le L$ and $\norm{w^*}_2^2 \le D^2$.
+  \item \emph{Fixed-support Bernoulli isotropic instance $P_{\mathrm{bern}}(\lambda, u)$} (\code{bernoulliLSInstance}): For $u \in [-\frac{1}{2}, \frac{1}{2}]^d$, define the product Bernoulli law $p_u(\xi) := \prod_{i=1}^d q_{u_i}(\xi_i)$ on $\Xi = \{\mathrm{false}, \mathrm{true}\}^d$ where $q_\theta(\mathrm{true}) := \frac{1}{2} + \theta$ and $q_\theta(\mathrm{false}) := \frac{1}{2} - \theta$, and set
+  \[
+    f(w; \xi) := \frac{\lambda}{2}\norm{w}_2^2 - \sum_{i=1}^d \sigma\sqrt{\lambda}\,\rad(\xi_i)\,w_i,
+    \qquad
+    \nabla f(w; \xi)_i := \lambda w_i - \sigma\sqrt{\lambda}\,\rad(\xi_i).
+  \]
+  Crucially, the gradient oracle map $(w, \xi) \mapsto \nabla f(w; \xi)$ is \emph{independent of $u$}. Since $\E_{p_u}[\rad(\xi_i)] = 2 u_i$, completing the square yields $F(w) - F(w^*) = \frac{\lambda}{2}\norm{w - w^*}_2^2$ with minimizer $w^*_i = \frac{2\sigma}{\sqrt{\lambda}} u_i$, and the centered noise $\varepsilon_i(\xi) = \sigma\sqrt{\lambda}(\rad(\xi_i) - 2 u_i)$ has mean $0$ and covariance $\sigma^2 \lambda \operatorname{diag}(1 - 4 u_i^2) \preceq \sigma^2 \lambda I_d$. Thus $P_{\mathrm{bern}}(\lambda, u) \in \PLS(d, \mu, L, D, \sigma)$ whenever $\mu \le \lambda \le L$ and $\sum_{i=1}^d \frac{4\sigma^2}{\lambda} u_i^2 \le D^2$.
+\end{enumerate}
+\end{definition}
+
+\subsection{Polyak--Ruppert Averaged SGD Upper Bound on \texorpdfstring{$R_t^*$}{R\_t*}}\label{subsec:pr-upper}
+
+\begin{proposition}[Polyak--Ruppert minimax upper bounds]\label{prop:pr-upper}
+Let $d \ge 1$, $t \ge 1$, $L > 0$, $D, \sigma \in \R$, and $\mu \in \R$. Consider the deterministic $t$-query constant-step Polyak--Ruppert averaged SGD algorithm $A_{\mathrm{PR}}$ (\code{polyakRuppertSGD d t L}) with step size $\eta = 1/L$: it generates $z_0 = 0$, $z_{m+1} = z_m - \frac{1}{L} g_m$ (querying $z_k = -\frac{1}{L}\sum_{j=0}^{k-1} g_j$ at step $k \in \{0, \dots, t-1\}$) and outputs
+\[
+  \hat w_t \;:=\; \frac{1}{t}\sum_{m=1}^t z_m \;=\; -\frac{1}{L t}\sum_{j=0}^{t-1} (t - j)\, g_j.
+\]
+Then for every instance $P \in \PLS(d, \mu, L, D, \sigma)$,
+\begin{equation}\label{eq:pr-smooth}
+  \mathrm{detRisk}(A_{\mathrm{PR}}, P) \;\le\; \frac{L D^2 + \sigma^2 d}{2 t},
+\end{equation}
+and whenever $\mu > 0$,
+\begin{equation}\label{eq:pr-sc}
+  \mathrm{detRisk}(A_{\mathrm{PR}}, P) \;\le\; \frac{\sigma^2 d}{2 t} + \frac{L^2 D^2}{2 \mu t^2}.
+\end{equation}
+Consequently, $R_t^*(0) \le \ofReal\!\left(\frac{L D^2 + \sigma^2 d}{2 t}\right)$ and, for $\mu > 0$, $R_t^*(\mu) \le \ofReal\!\left(\frac{\sigma^2 d}{2 t} + \frac{L^2 D^2}{2 \mu t^2}\right)$.
+\end{proposition}
+
+\begin{proof}
+Let $H = Q^\top \operatorname{diag}(\mathrm{eig}) Q$ be the spectral factorization witnessing $P \in \PLS(d, \mu, L, D, \sigma)$, with $0 < \lambda_r := \mathrm{eig}_r \le L$ and $q_r := 1 - \lambda_r / L \in [0, 1)$. Because $Q H = \operatorname{diag}(\mathrm{eig}) Q$ and $z_{m+1} - w^* = (I_d - \frac{1}{L} H)(z_m - w^*) + \frac{1}{L}\varepsilon(\xi_m)$, induction on $m \in \{0, \dots, t\}$ gives the exact eigenbasis recursion (\code{prIter\_eigen\_formula})
+\[
+  (Q(z_m - w^*))_r \;=\; q_r^m (Q(-w^*))_r + \frac{1}{L}\sum_{j=0}^{m-1} q_r^{m-1-j} (Q\varepsilon(\xi_j))_r.
+\]
+Averaging over $m = 1, \dots, t$ and swapping the double sum yields
+\[
+  (Q(\hat w_t - w^*))_r \;=\; b_r (Q(-w^*))_r + \sum_{j=0}^{t-1} c_{r,j}\,(Q\varepsilon(\xi_j))_r,
+\]
+where $b_r := \frac{1}{t}\sum_{m=0}^{t-1} q_r^{m+1}$ and $c_{r,j} := \frac{1}{L t}\sum_{k=0}^{t-j-1} q_r^k$. Since $\varepsilon(\xi_0), \dots, \varepsilon(\xi_{t-1})$ are i.i.d.\ with mean zero, bias-variance orthogonality (\code{sum\_trajProb\_affine\_sq}) gives
+\[
+  \mathrm{detRisk}(A_{\mathrm{PR}}, P)
+  \;=\; \frac{1}{2}\sum_{r=1}^d \lambda_r\, b_r^2\,\bigl((Q(-w^*))_r\bigr)^2
+      + \frac{1}{2}\sum_{r=1}^d \lambda_r \sum_{j=0}^{t-1} c_{r,j}^2\,\E\bigl[(Q\varepsilon(\xi))_r^2\bigr].
+\]
+Testing Assumption~(3) at the $r$-th row $v = Q^\top e_r$ (for which $Q v = e_r$ and $\langle v, H v\rangle = \lambda_r$) yields $\E[(Q\varepsilon(\xi))_r^2] \le \sigma^2 \lambda_r$. Next, $(1 - q_r)\sum_{k=0}^{n-1} q_r^k = 1 - q_r^n \le 1$ with $1 - q_r = \lambda_r / L$ implies $\sum_{k=0}^{n-1} q_r^k \le L / \lambda_r$ for every $n \ge 0$. Hence:
+\begin{itemize}[leftmargin=1.5em]
+  \item $0 \le c_{r,j} \le \frac{1}{L t}\cdot \frac{L}{\lambda_r} = \frac{1}{\lambda_r t}$, so each coordinate variance term is bounded by $\frac{1}{2}\lambda_r \cdot t \cdot \frac{1}{\lambda_r^2 t^2}\cdot \sigma^2 \lambda_r = \frac{\sigma^2}{2t}$, summing over $r = 1, \dots, d$ to at most $\frac{\sigma^2 d}{2 t}$.
+  \item $0 \le b_r \le \min\!\left(1,\, \frac{q_r}{t}\cdot\frac{L}{\lambda_r}\right) \le \min\!\left(1,\, \frac{L}{\lambda_r t}\right)$. Therefore $\frac{1}{2}\lambda_r b_r^2 \le \frac{1}{2}\lambda_r \cdot 1 \cdot \frac{L}{\lambda_r t} = \frac{L}{2 t}$ unconditionally, and also $\frac{1}{2}\lambda_r b_r^2 \le \frac{L^2}{2\lambda_r t^2} \le \frac{L^2}{2\mu t^2}$ whenever $0 < \mu \le \lambda_r$.
+\end{itemize}
+Because $Q^\top Q = I_d$, $\sum_{r=1}^d ((Q(-w^*))_r)^2 = \norm{w^*}_2^2 \le D^2$, which immediately establishes~\eqref{eq:pr-smooth} and~\eqref{eq:pr-sc}. Embedding $A_{\mathrm{PR}}$ as a deterministic randomized algorithm yields the upper bounds on $R_t^*$.
+\end{proof}
+
+\subsection{Fixed-Support Bernoulli Le~Cam Lower Bound (\texorpdfstring{$R_t^* > 0$}{R\_t* > 0})}\label{subsec:lecam}
+
+\begin{proposition}[Strict positivity of the minimax rate]\label{prop:lecam-lower}
+For all $d \ge 1$, $t \ge 1$, $L > 0$, $\mu \le L$, $D > 0$, and $\sigma > 0$, setting
+\[
+  \delta \;:=\; \min\!\left(\frac{1}{2\sqrt{2t}},\, \frac{\sqrt{L}\, D}{2\sigma\sqrt{d}}\right) \;>\; 0,
+\]
+one has $R_t^*(\mu) \ge \ofReal(\sigma^2 d\,\delta^2) > 0$.
+\end{proposition}
+
+\begin{proof}
+We first note the elementary pointwise identity for any $a, \delta \in \R$ and $p_+, p_- > 0$ (\code{leCam\_pointwise}):
+\[
+  (p_+ + p_-)\bigl((a - \delta)^2 p_+ + (a + \delta)^2 p_-\bigr) - 4\delta^2 p_+ p_-
+  \;=\; \bigl((p_+ + p_-)a - (p_+ - p_-)\delta\bigr)^2 \;\ge\; 0,
+\]
+whence $(a - \delta)^2 p_+ + (a + \delta)^2 p_- \ge 4\delta^2 \frac{p_+ p_-}{p_+ + p_-}$. Now let $p_+(\mathbf{x}) := \prod_{j=1}^t q_\delta(x_j)$ and $p_-(\mathbf{x}) := \prod_{j=1}^t q_{-\delta}(x_j)$ on $\{\mathrm{false}, \mathrm{true}\}^t$ for $0 \le \delta < \frac{1}{2}$. Since $\sum_{b} \sqrt{q_\delta(b) q_{-\delta}(b)} = \sqrt{1 - 4\delta^2}$, their Hellinger affinity factors as $\sum_{\mathbf{x}} \sqrt{p_+(\mathbf{x}) p_-(\mathbf{x})} = (1 - 4\delta^2)^{t/2}$. Applying Cauchy--Schwarz,
+\[
+  (1 - 4\delta^2)^t \;=\; \left(\sum_{\mathbf{x}} \sqrt{\frac{p_+(\mathbf{x}) p_-(\mathbf{x})}{p_+(\mathbf{x}) + p_-(\mathbf{x})}}\sqrt{p_+(\mathbf{x}) + p_-(\mathbf{x})}\right)^2
+  \;\le\; \left(\sum_{\mathbf{x}} \frac{p_+(\mathbf{x}) p_-(\mathbf{x})}{p_+(\mathbf{x}) + p_-(\mathbf{x})}\right) \cdot 2,
+\]
+so for every estimator $a : \{\mathrm{false}, \mathrm{true}\}^t \to \R$ (\code{leCam\_1d\_bernoulli}),
+\begin{equation}\label{eq:lecam-1d}
+  \frac{1}{2}\sum_{\mathbf{x}} \bigl(p_+(\mathbf{x})(a(\mathbf{x}) - \delta)^2 + p_-(\mathbf{x})(a(\mathbf{x}) + \delta)^2\bigr)
+  \;\ge\; \delta^2 (1 - 4\delta^2)^t.
+\end{equation}
+
+For the chosen $\delta$, we have $4\delta^2 \le \frac{1}{2t} \le \frac{1}{2}$ (so $\delta < \frac{1}{2}$) and $\frac{4\sigma^2 d}{L}\delta^2 \le D^2$. Thus for each sign vector $s \in \{\mathrm{false}, \mathrm{true}\}^d$, setting $u_i(s) := \rad(s_i)\delta$ produces a valid instance $P_s := P_{\mathrm{bern}}(L, u(s)) \in \PLS(d, \mu, L, D, \sigma)$. Let $A$ be any deterministic adaptive $t$-query algorithm. Because the oracle gradient map $\nabla f(w; \xi)$ of $P_{\mathrm{bern}}(L, u(s))$ does not depend on $s$, the trajectory output $\hat w_t(\boldsymbol{\xi})$ is identical across all $s$ (\code{execOutput\_bernoulli\_indep}). Rescaling $\hat a_i(\boldsymbol{\xi}) := \frac{\sqrt{L}}{2\sigma}\hat w_{t,i}(\boldsymbol{\xi})$ expresses the excess risk as $2\sigma^2 \sum_{i=1}^d (\hat a_i(\boldsymbol{\xi}) - \rad(s_i)\delta)^2$. For each coordinate $i \in \{1, \dots, d\}$, conditioning on the remaining $d - 1$ coordinates of $s$ and $\boldsymbol{\xi}$ and applying~\eqref{eq:lecam-1d} gives
+\[
+  \frac{1}{2^d}\sum_{s} \mathrm{detRisk}(A, P_s)
+  \;\ge\; 2\sigma^2 d\,\delta^2 (1 - 4\delta^2)^t
+  \;\ge\; \sigma^2 d\,\delta^2,
+\]
+where the last inequality uses Bernoulli's inequality $(1 - 4\delta^2)^t \ge 1 - 4 t \delta^2 \ge \frac{1}{2}$ (\code{det\_minimax\_lower\_bound}). Finally, for any randomized adaptive algorithm $\tilde A = (S, w, A)$, commuting the finite uniform average over $s \in \{\mathrm{false}, \mathrm{true}\}^d$ with the countable sum over $s' \in S$ in $\ENN$ yields $\sup_{P \in \PLS(\mu)} \mathrm{randRisk}(\tilde A, P) \ge \frac{1}{2^d}\sum_s \mathrm{randRisk}(\tilde A, P_s) \ge \ofReal(\sigma^2 d\,\delta^2) > 0$. Taking the infimum over $\tilde A$ completes the proof.
+\end{proof}
+
+Combining Propositions~\ref{prop:pr-upper} and~\ref{prop:lecam-lower} proves parts~(1), (4)(a), and the minimax nondegeneracy assertion $0 < R_t^*(L) < \infty$ of part~(5) of Theorem~\ref{thm:main}.
+
+\section{Block Resolvent Decomposition and Shift Elimination}\label{sec:resolvent}
+
+Fix a non-adaptive algorithm $\mathrm{alg} = (b, A)$ on $\R^d$ and let $M_{k,j} := -A_{k,j} \in \R^{d\times d}$. For any curvature $\lambda \in \R$, define the strictly lower-triangular $d\times d$ block response kernel $K_\lambda(k, j) \in \R^{d\times d}$ (\code{K\_mat}) by strong recursion on $k \in \N$:
+\begin{equation}\label{eq:K-def}
+  K_\lambda(k, j) \;:=\;
+  \begin{cases}
+    \lambda M_{k,j} - \displaystyle\sum_{m=0}^{k-1} \lambda M_{k,m}\, K_\lambda(m, j), & j < k,\\
+    0, & j \ge k,
+  \end{cases}
+\end{equation}
+together with the bias matrix $C_\lambda(k) \in \R^{d\times d}$ (\code{C\_mat}) and offset response $\beta_\lambda(k) \in \R^d$ (\code{beta\_vec}):
+\begin{equation}\label{eq:C-beta-def}
+  C_\lambda(k) \;:=\; I_d - \sum_{j=0}^{k-1} K_\lambda(k, j),
+  \qquad
+  \beta_\lambda(k) \;:=\; b_k - \sum_{j=0}^{k-1} K_\lambda(k, j)\, b_j.
+\end{equation}
+In block-matrix notation, \eqref{eq:K-def} states $(I + \lambda M) K_\lambda = \lambda M$, i.e.\ $K_\lambda = \lambda(I + \lambda M)^{-1} M$. Because $K_\lambda(m, j) = 0$ whenever $m \le j$, the recursion satisfies the identity
+\begin{equation}\label{eq:K-rec}
+  K_\lambda(k, j) + \sum_{m=0}^{k-1} (\lambda M_{k,m}) K_\lambda(m, j) \;=\; \mathbf{1}_{j < k}\,\lambda M_{k,j}
+  \qquad \forall k, j \in \N.
+\end{equation}
+
+\begin{lemma}[Exact Rademacher error and risk decomposition]\label{lem:rademacher-error}
+For every $\lambda > 0$, $w^* \in \R^d$, $\sigma \in \R$, $k \in \N$, and trajectory $\boldsymbol{\xi} \in (\{\mathrm{false}, \mathrm{true}\}^d)^k$, the error of $\mathrm{alg}$ on $P_{\mathrm{rad}}(\lambda, w^*)$ satisfies (\hashcode{nonAdaptiveQueryFin_rademacher_error})
+\begin{equation}\label{eq:rad-error}
+  w_k(\boldsymbol{\xi}) - w^* \;=\; \beta_\lambda(k) - C_\lambda(k) w^* + \frac{1}{\lambda}\sum_{j=0}^{k-1} K_\lambda(k, j)\,\varepsilon(\xi_j),
+\end{equation}
+where $\varepsilon(\xi)_r = \sigma\sqrt{\lambda}\,\rad(\xi_r)$. Consequently, the expected excess risk of the $(k+1)$-th query equals (\hashcode{nonAdaptiveQueryRisk_rademacher})
+\begin{equation}\label{eq:rad-risk}
+  \mathrm{queryRisk}\bigl(\mathrm{alg}, P_{\mathrm{rad}}(\lambda, w^*), k+1\bigr)
+  \;=\; \frac{\lambda}{2}\norm{\beta_\lambda(k) - C_\lambda(k) w^*}_2^2
+      + \frac{\sigma^2}{2}\sum_{j=0}^{k-1} \frob{K_\lambda(k, j)}^2.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Write $e_m := w_m(\boldsymbol{\xi}) - w^*$. By definition of $w_m$ and $\nabla f(w_j; \xi_j) = \lambda e_j - \varepsilon(\xi_j)$,
+\[
+  e_m + \sum_{j=0}^{m-1} (\lambda M_{m,j}) e_j \;=\; (b_m - w^*) + \sum_{j=0}^{m-1} M_{m,j}\,\varepsilon(\xi_j).
+\]
+We prove~\eqref{eq:rad-error} by strong induction on $m$. Substituting the induction hypothesis for $e_j$ ($j < m$) into $\sum_{j<m} (\lambda M_{m,j}) e_j$, swapping the double sums over $l < j < m$, and applying~\eqref{eq:K-rec} yields:
+\begin{align*}
+  \sum_{j=0}^{m-1} (\lambda M_{m,j}) \beta_\lambda(j)
+  &= \sum_{l=0}^{m-1} \left(\lambda M_{m,l} - \sum_{j=0}^{m-1}(\lambda M_{m,j}) K_\lambda(j, l)\right) b_l
+   = \sum_{l=0}^{m-1} K_\lambda(m, l) b_l,\\
+  \sum_{j=0}^{m-1} (\lambda M_{m,j}) C_\lambda(j) w^*
+  &= \sum_{l=0}^{m-1} K_\lambda(m, l) w^*,\\
+  \sum_{j=0}^{m-1} (\lambda M_{m,j})\!\left(\frac{1}{\lambda}\sum_{l=0}^{j-1} K_\lambda(j, l)\varepsilon(\xi_l)\right)
+  &= \sum_{l=0}^{m-1} \left(M_{m,l} - \frac{1}{\lambda} K_\lambda(m, l)\right)\varepsilon(\xi_l).
+\end{align*}
+Subtracting these three identities from $(b_m - w^*) + \sum_{j<m} M_{m,j}\varepsilon(\xi_j)$ gives~\eqref{eq:rad-error}.
+
+For~\eqref{eq:rad-risk}, the excess risk is $\frac{\lambda}{2}\norm{w_k - w^*}_2^2$. Expanding coordinate-by-coordinate and applying bias-variance orthogonality (\code{sum\_trajProb\_affine\_sq}) together with $\E[\rad(\xi_a)\rad(\xi_b)] = \mathbf{1}_{a=b}$ gives
+\[
+  \E\bigl[\norm{w_k - w^*}_2^2\bigr]
+  \;=\; \norm{\beta_\lambda(k) - C_\lambda(k) w^*}_2^2
+      + \sum_{j=0}^{k-1} \frac{\sigma^2 \lambda}{\lambda^2}\sum_{i,r=1}^d K_\lambda(k, j)_{i,r}^2,
+\]
+and multiplying by $\frac{\lambda}{2}$ cancels $\lambda$ in the variance term to produce~\eqref{eq:rad-risk}.
+\end{proof}
+
+\begin{proposition}[Commutative block resolvent identity]\label{prop:resolvent}
+For every $\lambda_1 \neq 0$, $\lambda_2 \in \R$, and all $k, j \in \N$ (\code{K\_mat\_resolvent}),
+\begin{equation}\label{eq:resolvent-gen}
+  \lambda_2 K_{\lambda_1}(k, j) - \lambda_1 K_{\lambda_2}(k, j)
+  \;=\; (\lambda_2 - \lambda_1)\sum_{m=0}^{k-1} K_{\lambda_2}(k, m)\, K_{\lambda_1}(m, j).
+\end{equation}
+In particular, for any $0 < \mu, L$ with $\kappa := L / \mu$ (\code{K\_mat\_resolvent\_kappa}),
+\begin{equation}\label{eq:resolvent-kappa}
+  \kappa K_\mu(k, j) - K_L(k, j)
+  \;=\; (\kappa - 1)\sum_{m=0}^{k-1} K_L(k, m) K_\mu(m, j)
+  \;=\; (\kappa - 1)\sum_{m=0}^{k-1} K_\mu(k, m) K_L(m, j).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Let $D(k, j) := \lambda_2 K_{\lambda_1}(k, j) - \lambda_1 K_{\lambda_2}(k, j) - (\lambda_2 - \lambda_1)\sum_{m<k} K_{\lambda_2}(k, m) K_{\lambda_1}(m, j)$. We show $D(k, j) = 0$ by strong induction on $k$. Multiplying~\eqref{eq:K-rec} for $\lambda_1$ by $\lambda_2 / \lambda_1$ gives $\sum_{m<k} (\lambda_2 M_{k,m}) K_{\lambda_1}(m, j) = \mathbf{1}_{j<k}\,\lambda_2 M_{k,j} - \frac{\lambda_2}{\lambda_1} K_{\lambda_1}(k, j)$. Swapping the double sum in $\sum_{m<k} (\lambda_2 M_{k,m})\sum_{l<m} K_{\lambda_2}(m, l) K_{\lambda_1}(l, j)$ and using~\eqref{eq:K-rec} for $\lambda_2$ yields
+\begin{align*}
+  D(k, j) + \sum_{m=0}^{k-1} (\lambda_2 M_{k,m}) D(m, j)
+  &= \lambda_2\!\left(K_{\lambda_1}(k,j) + \sum_{m<k}(\lambda_2 M_{k,m})K_{\lambda_1}(m,j)\right)
+   - \lambda_1\!\left(\mathbf{1}_{j<k}\lambda_2 M_{k,j}\right)\\
+  &\quad - (\lambda_2 - \lambda_1)\sum_{l<k} (\lambda_2 M_{k,l}) K_{\lambda_1}(l, j) \;=\; 0,
+\end{align*}
+by direct substitution of the formula for $\sum_{m<k}(\lambda_2 M_{k,m})K_{\lambda_1}(m,j)$. By the induction hypothesis $D(m, j) = 0$ for all $m < k$, so $D(k, j) = 0$. Dividing~\eqref{eq:resolvent-gen} by $\mu$ for $(\lambda_1, \lambda_2) = (\mu, L)$ and $(L, \mu)$ yields both equalities in~\eqref{eq:resolvent-kappa}.
+\end{proof}
+
+\begin{lemma}[Shift elimination via $\pm D e_r$]\label{lem:shift-elim}
+Let $d \ge 1$, $\lambda > 0$, $\mu \le \lambda \le L$, $D > 0$, $\sigma > 0$, $V \ge 0$, and $k \in \N$. If
+\[
+  \mathcal{E}_{k+1}(\mathrm{alg}, \mu) \;\le\; \ofReal\!\left(\frac{V \sigma^2 d}{2(k+1)}\right),
+\]
+then simultaneously (\code{extract\_row\_and\_bias\_bounds}):
+\begin{equation}\label{eq:extracted}
+  \sum_{j=0}^{k-1} \frob{K_\lambda(k, j)}^2 \;\le\; \frac{V d}{k + 1},
+  \qquad
+  \frob{C_\lambda(k)}^2 \;\le\; \frac{V \sigma^2 d^2}{\lambda D^2 (k + 1)}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+For every coordinate basis vector $e_r$ ($1 \le r \le d$), both $w^* = +D e_r$ and $w^* = -D e_r$ satisfy $\norm{w^*}_2^2 = D^2$, so $P_{\mathrm{rad}}(\lambda, \pm D e_r) \in \PLS(d, \mu, L, D, \sigma)$. Applying~\eqref{eq:rad-risk} to $+D e_r$ and $-D e_r$, averaging the two inequalities, and invoking the parallelogram identity
+\[
+  \norm{\beta_\lambda(k) - D C_\lambda(k) e_r}_2^2 + \norm{\beta_\lambda(k) + D C_\lambda(k) e_r}_2^2
+  \;=\; 2\norm{\beta_\lambda(k)}_2^2 + 2 D^2 \norm{C_\lambda(k) e_r}_2^2 \;\ge\; 2 D^2 \norm{C_\lambda(k) e_r}_2^2
+\]
+eliminates $\beta_\lambda(k)$ unconditionally and yields
+\[
+  \frac{\lambda D^2}{2}\norm{C_\lambda(k) e_r}_2^2 + \frac{\sigma^2}{2}\sum_{j=0}^{k-1}\frob{K_\lambda(k, j)}^2
+  \;\le\; \frac{V \sigma^2 d}{2(k + 1)}.
+\]
+Dropping the nonnegative bias term (for any $r$, e.g.\ $r = 1$) gives the first bound in~\eqref{eq:extracted}. Dropping the nonnegative variance term gives $\norm{C_\lambda(k) e_r}_2^2 \le \frac{V\sigma^2 d}{\lambda D^2(k+1)}$ for each $r$; summing over $r = 1, \dots, d$ yields the Frobenius bound $\frob{C_\lambda(k)}^2 = \sum_{r=1}^d \norm{C_\lambda(k) e_r}_2^2 \le \frac{V\sigma^2 d^2}{\lambda D^2(k+1)}$.
+\end{proof}
+
+\section{Tier 1: Dimension-Independent Elementary Trace Obstruction}\label{sec:tier1}
+
+We now prove part~(4)(b) of Theorem~\ref{thm:main} using purely elementary finite-sum linear algebra. For $k, j \in \N$, define the uniform averaging block kernel $U(k, j) := \frac{1}{k} I_d$ for $j < k$ ($0$ otherwise), and the deviation kernel $\Delta_\lambda(k, j) := K_\lambda(k, j) - U(k, j)$ for $j < k$ ($0$ otherwise). Note that the Frobenius Cauchy--Schwarz inequalities
+\begin{equation}\label{eq:tr-cs}
+  |\tr(X)| \;\le\; \sqrt{d}\,\frob{X},
+  \qquad
+  |\tr(X Y)| \;\le\; \frob{X}\frob{Y}
+\end{equation}
+hold for all $X, Y \in \R^{d\times d}$ (the second bound carries no $\sqrt{d}$ factor).
+
+\begin{lemma}[Frobenius Pythagorean deviation bound]\label{lem:pythag}
+Suppose $\varepsilon \ge 0$, $B \ge 0$, $k \ge 1$, $\sum_{j=0}^{k-1}\frob{K_\lambda(k, j)}^2 \le \frac{(1+\varepsilon)d}{k+1}$, and $\frob{C_\lambda(k)}^2 \le \frac{B^2}{k+1}$. Then (\code{delta\_mat\_pythagorean})
+\begin{equation}\label{eq:pythag}
+  \sum_{j=0}^{k-1} \frob{\Delta_\lambda(k, j)}^2
+  \;\le\; \frac{\varepsilon d}{k} + \frac{2 B \sqrt{d}}{k\sqrt{k+1}}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+For each $j < k$, expanding $\frob{K_\lambda(k,j) - \frac{1}{k} I_d}^2 = \frob{K_\lambda(k,j)}^2 - \frac{2}{k}\tr(K_\lambda(k,j)) + \frac{d}{k^2}$ and summing over $j = 0, \dots, k-1$ using $\sum_{j<k}\tr(K_\lambda(k,j)) = \tr(I_d - C_\lambda(k)) = d - \tr(C_\lambda(k))$ produces the exact identity
+\[
+  \sum_{j=0}^{k-1}\frob{\Delta_\lambda(k,j)}^2 \;=\; \sum_{j=0}^{k-1}\frob{K_\lambda(k,j)}^2 - \frac{d}{k} + \frac{2\tr(C_\lambda(k))}{k}.
+\]
+Applying $\frac{(1+\varepsilon)d}{k+1} - \frac{d}{k} \le \frac{\varepsilon d}{k}$ and $\tr(C_\lambda(k)) \le \sqrt{d}\frob{C_\lambda(k)} \le \frac{B\sqrt{d}}{\sqrt{k+1}}$ gives~\eqref{eq:pythag}.
+\end{proof}
+
+Define the linear test-sequence actions ($V_j = j I_d$):
+\[
+  (UV)(m) \;:=\; \sum_{j=0}^{m-1} j\, U(m, j),
+  \qquad
+  R_\lambda(m) \;:=\; \sum_{j=0}^{m-1} j\, \Delta_\lambda(m, j).
+\]
+
+\begin{lemma}[Action on the linear test sequence and trace inequality]\label{lem:trace-V}
+Let $d \ge 1$, $0 < \mu < L$, and $\kappa := L/\mu > 1$.
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+  \item For $m \ge 1$, $(UV)(m) = \frac{m-1}{2} I_d$, and for $k \ge 1$, $\sum_{m=0}^{k-1} U(k, m)(UV)(m) = \frac{(k-1)(k-2)}{4k} I_d$ (\code{UV\_mat\_eq}, \code{UUV\_mat\_eq}). In particular, for $k \ge 2$,
+  \[
+    \tr\!\left((\kappa - 1)\Bigl((UV)(k) - \sum_{m=0}^{k-1} U(k, m)(UV)(m)\Bigr)\right)
+    \;=\; (\kappa - 1) d \left(\frac{k}{4} + \frac{k - 2}{4k}\right) \;\ge\; \frac{\kappa - 1}{4}\, d k.
+  \]
+  \item For every $k \in \N$, the resolvent identity~\eqref{eq:resolvent-kappa} applied to $V_j = j I_d$ gives (\code{trace\_resolvent\_V\_identity})
+  \begin{multline}\label{eq:res-V}
+    (\kappa - 1)\Bigl((UV)(k) - \sum_{m=0}^{k-1} U(k, m)(UV)(m)\Bigr)
+    \;=\; R_L(k) - \kappa R_\mu(k) \\
+    + (\kappa - 1)\sum_{m=0}^{k-1}\bigl(U(k,m)R_L(m) + \Delta_\mu(k,m)(UV)(m) + \Delta_\mu(k,m)R_L(m)\bigr).
+  \end{multline}
+  \item If $\eta \ge 0$, $m \ge 1$, and $\sum_{j=0}^{m-1}\frob{\Delta_\lambda(m, j)}^2 \le \frac{\eta d}{m}$, then $\frob{R_\lambda(m)} \le \sqrt{\frac{\eta d}{3}}\,m$ (\code{R\_mat\_frob\_bound}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(i) follows directly from $\sum_{j=0}^{m-1} j = \frac{m(m-1)}{2}$ and $(UV)(0) = 0$. Part~(ii) is obtained by multiplying the second equality of~\eqref{eq:resolvent-kappa} by $j$, summing over $j < k$, swapping the double sum over $j < m < k$, and substituting $K_\lambda = U + \Delta_\lambda$ on both sides. For part~(iii), triangle inequality, Cauchy--Schwarz, and $\sum_{j=0}^{m-1} j^2 \le \frac{m^3}{3}$ give
+\[
+  \frob{R_\lambda(m)} \;\le\; \sum_{j=0}^{m-1} j\,\frob{\Delta_\lambda(m,j)}
+  \;\le\; \sqrt{\sum_{j=0}^{m-1} j^2}\sqrt{\sum_{j=0}^{m-1}\frob{\Delta_\lambda(m,j)}^2}
+  \;\le\; \sqrt{\frac{m^3}{3}\cdot\frac{\eta d}{m}} \;=\; \sqrt{\frac{\eta d}{3}}\, m. \qedhere
+\]
+\end{proof}
+
+\begin{theorem}[Tier~1 dimension-independent trace obstruction]\label{thm:tier1}
+Let $d \ge 1$, $0 < \mu < L$, $D > 0$, and $\sigma > 0$. For every non-adaptive algorithm $\mathrm{alg}$,
+\[
+  \ofReal\!\left(1 + \frac{(1 - \mu / L)^2}{36}\right)
+  \;\le\; \limsup_{t \to \infty} \frac{\mathcal{E}_{t+1}(\mathrm{alg}, \mu)}{R_{t+1}^*(\mu)}.
+\]
+\end{theorem}
+
+\begin{proof}
+First suppose that for some $\varepsilon \ge 0$, $B \ge 0$, and $k_0 \in \N$, every $k \ge k_0$ and $\lambda \in \{\mu, L\}$ satisfy $\sum_{j<k}\frob{K_\lambda(k,j)}^2 \le \frac{(1+\varepsilon)d}{k+1}$ and $\frob{C_\lambda(k)}^2 \le \frac{B^2}{k+1}$. We claim that $\varepsilon > \frac{(1-\mu/L)^2}{36} = \left(\frac{\kappa-1}{6\kappa}\right)^2$, where $\kappa = L/\mu > 1$ (\code{trace\_obstruction\_eps\_lower}).
+
+Suppose for contradiction that $\varepsilon \le \left(\frac{\kappa-1}{6\kappa}\right)^2$. Then $\sqrt{\varepsilon} \le \frac{\kappa-1}{6\kappa}$ and $\varepsilon \le \frac{1}{36}$. Since $\sqrt{3} > \frac{17}{10}$, we have $\frac{1}{3\sqrt{3}} < \frac{10}{51}$, so
+\[
+  \frac{2\kappa}{\sqrt{3}}\sqrt{\varepsilon} + \frac{\kappa - 1}{3}\varepsilon
+  \;\le\; (\kappa - 1)\!\left(\frac{1}{3\sqrt{3}} + \frac{1}{108}\right)
+  \;<\; (\kappa - 1)\!\left(\frac{10}{51} + \frac{1}{108}\right)
+  \;=\; (\kappa - 1)\frac{377}{1836} \;<\; \frac{\kappa - 1}{4}.
+\]
+Let $\mathrm{gap}_0 := \frac{\kappa-1}{4} - \bigl(\frac{2\kappa}{\sqrt{3}}\sqrt{\varepsilon} + \frac{\kappa-1}{3}\varepsilon\bigr) > 0$, choose $\delta > 0$ small enough that $\eta := \varepsilon + \delta$ still satisfies $\mathrm{margin} := \frac{\kappa-1}{4} - \bigl(\frac{2\kappa}{\sqrt{3}}\sqrt{\eta} + \frac{\kappa-1}{3}\eta\bigr) > 0$, and pick $k_1 \ge \max(k_0, 2)$ so large that $\frac{2B\sqrt{d}}{m\sqrt{m+1}} \le \frac{\delta d}{m}$ for all $m \ge k_1$. By Lemma~\ref{lem:pythag}, $\sum_{j<m}\frob{\Delta_\lambda(m,j)}^2 \le \frac{\eta d}{m}$ for all $m \ge k_1$ and $\lambda \in \{\mu, L\}$.
+
+Set $M_1 := \sum_{m=0}^{k_1-1}\frob{R_L(m)}$ and $M_2 := \sum_{m=0}^{k_1-1}\frob{R_L(m)}^2$. For any $k \ge k_1$, we take the trace of all five terms on the right-hand side of~\eqref{eq:res-V} using~\eqref{eq:tr-cs} and Lemma~\ref{lem:trace-V}(iii):
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+  \item $|\tr(R_L(k))| \le \sqrt{d}\frob{R_L(k)} \le \sqrt{\frac{\eta}{3}}\, d k$;
+  \item $|\tr(\kappa R_\mu(k))| \le \kappa\sqrt{\frac{\eta}{3}}\, d k$;
+  \item Using $\sum_{m<k} m \le \frac{k^2}{2}$ and splitting $m < k_1$ vs.\ $m \ge k_1$:
+  \[
+    \left|\tr\!\sum_{m=0}^{k-1} U(k,m) R_L(m)\right|
+    \;\le\; \frac{\sqrt{d}}{k}\left(M_1 + \sqrt{\frac{\eta d}{3}}\,\frac{k^2}{2}\right)
+    \;=\; \frac{\sqrt{d}\, M_1}{k} + \frac{1}{2}\sqrt{\frac{\eta}{3}}\, d k;
+  \]
+  \item Using $\bigl|\frac{m-1}{2}\bigr| \le \frac{m}{2}$ ($m \ge 1$) and Cauchy--Schwarz with $\sum_{m<k} m^2 \le \frac{k^3}{3}$:
+  \[
+    \left|\tr\!\sum_{m=0}^{k-1} \Delta_\mu(k,m)(UV)(m)\right|
+    \;\le\; \frac{\sqrt{d}}{2}\sum_{m=0}^{k-1} m\,\frob{\Delta_\mu(k,m)}
+    \;\le\; \frac{1}{2}\sqrt{\frac{\eta}{3}}\, d k;
+  \]
+  \item Using the dimension-free product trace inequality $|\tr(XY)| \le \frob{X}\frob{Y}$, Cauchy--Schwarz, and $\sum_{m=0}^{k-1}\frob{R_L(m)}^2 \le M_2 + \frac{\eta d}{9} k^3$:
+  \begin{align*}
+    \left|\tr\!\sum_{m=0}^{k-1} \Delta_\mu(k,m) R_L(m)\right|
+    &\le \sqrt{\frac{\eta d}{k}\left(M_2 + \frac{\eta d}{9} k^3\right)}
+     \;\le\; \frac{\sqrt{\eta d M_2}}{\sqrt{k}} + \frac{\eta}{3}\, d k.
+  \end{align*}
+\end{enumerate}
+Combining these five bounds with Lemma~\ref{lem:trace-V}(i) and dividing through by $d k$ yields (\hashcode{trace_obstruction_step_k})
+\[
+  \frac{\kappa - 1}{4} \;\le\; \frac{2\kappa}{\sqrt{3}}\sqrt{\eta} + \frac{\kappa - 1}{3}\eta
+  + \frac{(\kappa - 1) M_1}{\sqrt{d}\, k^2}
+  + \frac{(\kappa - 1)\sqrt{\eta M_2}}{\sqrt{d}\, k^{3/2}},
+\]
+where the leading coefficients $1 + \kappa + \frac{\kappa-1}{2} + \frac{\kappa-1}{2} = 2\kappa$ are completely independent of $d$. Choosing $k \ge k_1$ sufficiently large makes each of the last two terms at most $\mathrm{margin}/4$, producing $\frac{\kappa-1}{4} \le \frac{\kappa-1}{4} - \frac{\mathrm{margin}}{2}$, a contradiction.
+
+To deduce the theorem (\code{stronglyConvex\_limsup\_ge\_trace\_bound}), assume for contradiction that the $\limsup$ is strictly less than $\ofReal(1 + (1-\mu/L)^2/36)$. Pick $r \ge 1$ strictly between the $\limsup$ and $1 + (1-\mu/L)^2/36$, and set $\varepsilon := \frac{1}{2}\bigl((r - 1) + (1-\mu/L)^2/36\bigr) \ge 0$, so $r < 1 + \varepsilon < 1 + (1-\mu/L)^2/36$. By definition of $\limsup$, eventually $\mathcal{E}_{k+1}(\mathrm{alg}, \mu) / R_{k+1}^*(\mu) < \ofReal(r)$ for $k \ge T_1$. Combining with Proposition~\ref{prop:pr-upper} ($R_{k+1}^*(\mu) \le \ofReal(\frac{\sigma^2 d}{2(k+1)} + \frac{L^2 D^2}{2\mu(k+1)^2})$) and choosing $T_2$ large enough to absorb the $O((k+1)^{-2})$ bias term into $(1+\varepsilon - r)$ gives $\mathcal{E}_{k+1}(\mathrm{alg}, \mu) \le \ofReal\bigl(\frac{(1+\varepsilon)\sigma^2 d}{2(k+1)}\bigr)$ for all $k \ge k_0 := \max(T_1, T_2)$. Lemma~\ref{lem:shift-elim} at $\lambda \in \{\mu, L\}$ with $B := \sqrt{(1+\varepsilon)\sigma^2 d^2 / (\mu D^2)}$ then forces $\varepsilon > (1 - \mu/L)^2/36$, contradicting our choice of $\varepsilon$.
+\end{proof}
+
+\section{Tier 2: Finite-Block Mellin-Resolvent Operator and Hadamard Three-Lines Obstruction}\label{sec:tier2}
+
+We now prove parts~(2), (3), and~(4)(c) of Theorem~\ref{thm:main}. Our Lean proof of these parts does not use Mathlib's complex logarithm or complex-analysis library: the complex-analytic ingredients are built in \code{Proof.lean} from the power-series exponential and a $5$-point discrete Laplacian Hadamard three-lines theorem for finite exponential sums (Mathlib is still used for real analysis, $\ENN$, matrices and Fr\'echet derivatives).
+
+\subsection{Self-Contained \texorpdfstring{$5$}{5}-Point Discrete Laplacian Hadamard Three-Lines Theorem}\label{subsec:hadamard}
+
+\begin{lemma}[Exact $4$-point quadratic identity and interior-maximum obstruction]\label{lem:5pt-lap}
+\leavevmode
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+  \item For every quadratic polynomial $P(w) = h_0 + h_1 w + h_2 w^2$ with coefficients $h_0, h_1, h_2 \in \C$ and every real step $t \in \R$ (\hashcode{quad_four_point_normSq}),
+  \begin{equation}\label{eq:4pt}
+    |P(t)|^2 + |P(-t)|^2 + |P(it)|^2 + |P(-it)|^2
+    \;=\; 4|h_0|^2 + 4 t^2 |h_1|^2 + 4 t^4 |h_2|^2 \;\ge\; 4|h_0|^2.
+  \end{equation}
+  \item Let $h : \C \to \C$ and suppose $(x_M, y_M)$ is an interior point of $[l, u] \times [-R, R]$ that maximizes $(x, y) \mapsto |h(x + iy)|^2 + \delta x^2$ over $[l, u] \times [-R, R]$ for some $\delta > 0$. If $h$ admits a local quadratic Taylor approximation at $z_M = x_M + i y_M$ with cubic remainder: $|h(z_M + w) - P(w)| \le K_{\mathrm{err}} |w|^3$ for all $|w| \le r_1$ ($r_1 > 0$, $K_{\mathrm{err}} \ge 0$), then a contradiction follows (\code{no\_interior\_max\_of\_local\_quad}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(i) is a direct polynomial identity in the real and imaginary parts of $h_0, h_1, h_2$ (all odd powers of $t$ cancel across $\pm t$ and $\pm it$, and the $h_0 \overline{h_2} w^2$ cross terms cancel between $\pm t$ and $\pm it$ because $(it)^2 = -t^2$).
+
+For part~(ii), let $r_0 := \min\bigl(r_1, x_M - l, u - x_M, y_M + R, R - y_M\bigr) > 0$ and $M_P := |h_0| + |h_1| r_0 + |h_2| r_0^2$. For every $|w| \le r_0$, $|P(w)| \le M_P$, and the reverse triangle inequality gives
+\[
+  |h(z_M + w)|^2 \;\ge\; |P(w)|^2 - 2 M_P K_{\mathrm{err}} |w|^3.
+\]
+Choose $t := \min\!\left(\frac{r_0}{2}, \frac{\delta}{8 M_P K_{\mathrm{err}} + 1}\right) > 0$, so all four points $z_M \pm t, z_M \pm it$ lie in $[l, u]\times[-R, R]$. Evaluating the maximality inequality $|h(z)|^2 + \delta (\operatorname{Re} z)^2 \le |h(z_M)|^2 + \delta x_M^2$ at these four neighbors, summing, and using~\eqref{eq:4pt} together with $\delta((x_M+t)^2 + (x_M-t)^2 + 2 x_M^2 - 4 x_M^2) = 2\delta t^2$ yields
+\[
+  2\delta t^2 - 8 M_P K_{\mathrm{err}} t^3 \;\le\; 0,
+\]
+contradicting $8 M_P K_{\mathrm{err}} t < \delta < 2\delta$.
+\end{proof}
+
+\begin{proposition}[Hadamard three-lines theorem for finite exponential sums]\label{prop:hadamard}
+Let $I$ be a finite index set, $c_i \in \C$, $\omega_i \in \R$, and $f(s) := \sum_{i\in I} c_i e^{\omega_i s}$. Suppose $l \le x_0 \le u$ ($l < u$), $a, b > 0$, and $M \in \R$ satisfy $|f(x + iy)| \le M$ for all $x \in [l, u]$, $y \in \R$, $|f(l + iy)| \le a$, and $|f(u + iy)| \le b$ for all $y \in \R$. Then (\code{hadamard\_three\_lines\_exp\_sum})
+\[
+  |f(x_0)| \;\le\; a^{1 - \frac{x_0 - l}{u - l}}\, b^{\frac{x_0 - l}{u - l}}.
+\]
+\end{proposition}
+
+\begin{proof}
+Set $\alpha := \frac{\log a - \log b}{u - l}$ and $\beta := -\frac{u\log a - l\log b}{u - l}$, so $e^{\beta + \alpha x} = \bigl(a^{1 - \frac{x-l}{u-l}} b^{\frac{x-l}{u-l}}\bigr)^{-1} \le \max(a^{-1}, b^{-1})$ for all $x \in [l, u]$. Let $B_{\max} := \max(l^2, u^2)$. For any $\varepsilon > 0$, define the damped function
+\[
+  h(s) \;:=\; e^{\varepsilon s^2 + \alpha s + \beta} f(s),
+  \qquad
+  |h(x + iy)| \;=\; e^{\varepsilon(x^2 - y^2)} e^{\beta + \alpha x} |f(x + iy)|.
+\]
+Choose $R := \max\!\bigl(1, \sqrt{\log(M_{\mathrm{edge}})/\varepsilon} + 1\bigr)$ with $M_{\mathrm{edge}} := \max(1, \max(a^{-1}, b^{-1}) M)$, so $e^{-\varepsilon R^2}\max(a^{-1}, b^{-1}) M \le 1$. Then $|h(x+iy)| \le e^{\varepsilon B_{\max}}$ on all four edges of the compact rectangle $K := [l, u]\times[-R, R]$. Moreover, for any $z_M \in \C$, setting $p_i := 2\varepsilon z_M + \alpha + \omega_i$ and expanding each summand $e^{\varepsilon(z_M+w)^2 + (\alpha+\omega_i)(z_M+w) + \beta} = e^{\varepsilon z_M^2 + (\alpha+\omega_i)z_M + \beta} e^{p_i w + \varepsilon w^2}$ via the cubic exponential remainder $|e^q - (1 + q + \frac{1}{2}q^2)| \le |q|^3$ (valid for $|q| \le \frac{1}{2}$) shows that $h$ satisfies the local quadratic Taylor hypothesis of Lemma~\ref{lem:5pt-lap}(ii) at every point $z_M$ (\code{exp\_quad\_sum\_local\_quad}).
+
+Hence for every $\delta > 0$, the continuous function $(x, y) \mapsto |h(x+iy)|^2 + \delta x^2$ on the compact set $K$ attains its maximum on $\partial K$, yielding $|h(x_0)|^2 \le e^{2\varepsilon B_{\max}} + \delta B_{\max}$. Letting $\delta \downarrow 0$ gives $|h(x_0)| \le e^{\varepsilon B_{\max}}$, i.e.\ $|f(x_0)| \le e^{\varepsilon(B_{\max} - x_0^2)}\, a^{1-\frac{x_0-l}{u-l}} b^{\frac{x_0-l}{u-l}}$. Sending $\varepsilon \downarrow 0$ yields the result.
+\end{proof}
+
+\subsection{Finite-Block Mellin Operator and Uniform Operator Norm Bound}\label{subsec:mellin-op}
+
+Fix $k_0 \in \N$, block length $m \ge 1$, and shifted time indices $t_a := k_0 + a + 1 \ge 1$ ($a \in \{0, \dots, m-1\}$). Equip $\C^{m\times d}$ with the Hermitian inner product $\langle u, v\rangle := \sum_{a=0}^{m-1}\sum_{r=1}^d \overline{u_{a,r}}\, v_{a,r}$ and Euclidean norm $\norm{v} := \sqrt{\langle v, v\rangle}$. For any curvature $\lambda > 0$ and complex exponent $s \in \C$, define the finite-block Mellin operator $S_\lambda(s) : \C^{m\times d} \to \C^{m\times d}$ (\code{S\_op}) by
+\begin{equation}\label{eq:S-op}
+  (S_\lambda(s) v)_a \;:=\; \sum_{b < a} \left(\frac{t_b}{t_a}\right)^s K_\lambda(k_0 + a, k_0 + b)\, v_b,
+  \qquad a \in \{0, \dots, m-1\}.
+\end{equation}
+
+\begin{lemma}[Exact finite-block inverse and uniform operator norm]\label{lem:S-op}
+Let $0 < \mu < L$ with $\kappa := L/\mu > 1$, $k_0 \in \N$, $m \ge 1$, and $s \in \C$.
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+  \item \emph{(Exact finite-block inverse, \code{S\_op\_inverse\_identity}):} For every $v \in \C^{m\times d}$, setting $w := v + (\kappa - 1) S_\mu(s) v$ yields
+  \begin{equation}\label{eq:S-inv}
+    w - \bigl(1 - \kappa^{-1}\bigr) S_L(s) w \;=\; v.
+  \end{equation}
+  \item \emph{(Uniform norm bound, \code{S\_op\_norm\_le}):} Suppose $V \ge 0$, $\sigma_0 := \operatorname{Re}(s) > 0$, and $\sum_{j=0}^{k-1}\frob{K_\lambda(k, j)}^2 \le \frac{V d}{k+1}$ for all $k \ge k_0$. Then for every $v \in \C^{m\times d}$,
+  \begin{equation}\label{eq:S-norm}
+    \norm{S_\lambda(s) v} \;\le\; \sqrt{\frac{V d}{2 \sigma_0}}\,\norm{v}.
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For part~(i), the composition $(S_L(s) S_\mu(s) v)_a$ telescopes the complex powers $(t_c / t_a)^s (t_b / t_c)^s = (t_b / t_a)^s$ for $b < c < a$. Because $K_\mu(n, k_0 + b) = 0$ whenever $n \le k_0 + b$, restricting the intermediate summation index $n < k_0 + a$ to $k_0 + b < n < k_0 + a$ (i.e.\ $n = k_0 + c$ with $b < c < a$) is \emph{exact}:
+\[
+  (S_L(s) S_\mu(s) v)_a \;=\; \sum_{b < a} \left(\frac{t_b}{t_a}\right)^s \left(\sum_{n=0}^{k_0+a-1} K_L(k_0+a, n) K_\mu(n, k_0+b)\right) v_b.
+\]
+Hence the difference $w - (1-\kappa^{-1}) S_L(s) w - v$ has $(a, b)$-block coefficient
+\[
+  (\kappa - 1) K_\mu(k_0+a, k_0+b) - (1 - \kappa^{-1}) K_L(k_0+a, k_0+b) - (1-\kappa^{-1})(\kappa - 1)\sum_{n<k_0+a} K_L(k_0+a, n) K_\mu(n, k_0+b),
+\]
+which vanishes identically by multiplying the first equality of~\eqref{eq:resolvent-kappa} by $1 - \kappa^{-1}$ (using $\kappa - 1 = (1 - \kappa^{-1})\kappa$).
+
+For part~(ii), let $s = \sigma_0 + i\tau$ so $|(t_b / t_a)^s| = (t_b / t_a)^{\sigma_0}$. For each row $a$ and coordinate $i$, Cauchy--Schwarz over $(b, r)$ with $b < a$ gives
+\[
+  |(S_\lambda(s) v)_{a,i}|^2
+  \;\le\; \left(\sum_{b < a}\sum_{r=1}^d K_\lambda(k_0+a, k_0+b)_{i,r}^2\right)
+          \left(\sum_{b < a} \left(\frac{t_b}{t_a}\right)^{2\sigma_0} \sum_{r=1}^d |v_{b,r}|^2\right).
+\]
+Summing over $i = 1, \dots, d$ and using $\sum_{b<a}\frob{K_\lambda(k_0+a, k_0+b)}^2 \le \sum_{j<k_0+a}\frob{K_\lambda(k_0+a, j)}^2 \le \frac{V d}{t_a}$, then summing over $a$ and swapping $a \leftrightarrow b$, we obtain
+\[
+  \norm{S_\lambda(s) v}^2
+  \;\le\; V d \sum_{b=0}^{m-1} \left(\sum_{r=1}^d |v_{b,r}|^2\right)\, t_b^{2\sigma_0} \sum_{a = b+1}^{m-1} t_a^{-1 - 2\sigma_0}.
+\]
+To bound the inner sum without calculus (\code{rpowa\_step\_le\_diff}, \code{sum\_Ico\_rpowa\_le}), observe that for every integer $n \ge 2$ and $\sigma_0 > 0$, the elementary inequalities $\log(1 + \frac{2\sigma_0}{n}) \le \frac{2\sigma_0}{n}$ and $\frac{1}{n} = 1 - \frac{n-1}{n} \le \log(\frac{n}{n-1})$ yield
+\[
+  \log\!\left(1 + \frac{2\sigma_0}{n}\right) \;\le\; 2\sigma_0 \log\!\left(\frac{n}{n-1}\right)
+  \implies \left(1 + \frac{2\sigma_0}{n}\right) n^{-2\sigma_0} \;\le\; (n-1)^{-2\sigma_0},
+\]
+and rearranging gives $n^{-1 - 2\sigma_0} \le \frac{(n-1)^{-2\sigma_0} - n^{-2\sigma_0}}{2\sigma_0}$. Telescoping this inequality over $n = t_b + 1, \dots, k_0 + m$ yields
+\[
+  \sum_{a=b+1}^{m-1} t_a^{-1-2\sigma_0} \;\le\; \frac{t_b^{-2\sigma_0}}{2\sigma_0},
+\]
+so $t_b^{2\sigma_0}\sum_{a=b+1}^{m-1} t_a^{-1-2\sigma_0} \le \frac{1}{2\sigma_0}$, proving~\eqref{eq:S-norm}.
+\end{proof}
+
+\subsection{Finite-Block Dirichlet Series, \texorpdfstring{$\kappa$}{kappa}-Growth, and Smooth Blow-Up}\label{subsec:kappa-growth}
+
+\begin{theorem}[Tier~2 Hadamard $\kappa$-growth obstruction]\label{thm:hadamard-kappa}
+Let $d \ge 1$, $0 < \mu < L$, $V \ge 1$, $B \ge 0$, and $k_0 \in \N$. If a non-adaptive algorithm $\mathrm{alg}$ satisfies
+\[
+  \sum_{j=0}^{k-1} \frob{K_\lambda(k, j)}^2 \;\le\; \frac{V d}{k+1}
+  \quad (\lambda \in \{\mu, L\}),
+  \qquad
+  \frob{C_\mu(k)}^2 \;\le\; \frac{B^2}{k+1}
+\]
+for all $k \ge k_0$, then (\code{hadamard\_kappa\_bound})
+\begin{equation}\label{eq:kappa-bound}
+  \frac{L}{\mu} \;\le\; 2 (2 V d)^{4 V d - 1}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Set $\kappa := L/\mu > 1$ and fix any block length $m \ge 1$. Let $Z_m^2 := \sum_{a=0}^{m-1} \frac{1}{t_a} > 0$, $Z_m := \sqrt{Z_m^2}$, and define the unit vector $U \in \C^{m\times d}$ by $U_{a,r} := \mathbf{1}_{r=1}\frac{1}{\sqrt{t_a}\,Z_m}$ ($\norm{U} = 1$). Consider the finite exponential sum
+\[
+  g_m(s) \;:=\; \langle U,\, (I + (\kappa - 1) S_\mu(s)) U\rangle
+  \;=\; 1 + \frac{\kappa - 1}{Z_m^2} \sum_{0 \le b < a < m} \frac{K_\mu(k_0+a, k_0+b)_{1,1}}{\sqrt{t_a t_b}}\, e^{s\log(t_b / t_a)}.
+\]
+We apply Proposition~\ref{prop:hadamard} to $g_m$ on the vertical strip $\operatorname{Re}(s) \in [\frac{1}{4}, 2 V d]$ (note $2 V d \ge 2 > \frac{1}{2} > \frac{1}{4}$ since $V \ge 1, d \ge 1$):
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+  \item \emph{Strip and left-edge bound ($\operatorname{Re}(s) \ge \frac{1}{4}$):} By Lemma~\ref{lem:S-op}(ii), $\norm{S_\mu(s) U} \le \sqrt{\frac{V d}{2(1/4)}} = \sqrt{2 V d} \ge 1$, so by Cauchy--Schwarz and triangle inequality,
+  \[
+    |g_m(s)| \;\le\; \norm{(I + (\kappa - 1) S_\mu(s)) U}
+    \;\le\; 1 + (\kappa - 1)\sqrt{2 V d} \;\le\; \kappa\sqrt{2 V d}.
+  \]
+  \item \emph{Right-edge bound ($\operatorname{Re}(s) = 2 V d$):} Let $w := (I + (\kappa - 1) S_\mu(s)) U$. By Lemma~\ref{lem:S-op}(ii) at $\lambda = L$, $\norm{S_L(s) w} \le \sqrt{\frac{V d}{4 V d}}\norm{w} = \frac{1}{2}\norm{w}$. Using the exact finite-block inverse~\eqref{eq:S-inv} ($w - (1 - \kappa^{-1}) S_L(s) w = U$) and the reverse triangle inequality,
+  \[
+    1 \;=\; \norm{U} \;\ge\; \norm{w} - (1 - \kappa^{-1})\norm{S_L(s) w} \;\ge\; \norm{w} - \frac{1}{2}\norm{w} \;=\; \frac{1}{2}\norm{w},
+  \]
+  hence $\norm{w} \le 2$ and $|g_m(s)| = |\langle U, w\rangle| \le \norm{w} \le 2$.
+  \item \emph{Lower bound at $s = \frac{1}{2}$ (\code{mellin\_test\_at\_half\_ge}):} At $s = \frac{1}{2}$, the factor $(t_b / t_a)^{1/2}/\sqrt{t_a t_b} = 1/t_a$ cancels $\sqrt{t_b}$ identically, giving
+  \[
+    \operatorname{Re} g_m(1/2) \;=\; 1 + \frac{\kappa - 1}{Z_m^2}\sum_{a=0}^{m-1} \frac{1}{t_a} \sum_{b=0}^{a-1} K_\mu(k_0+a, k_0+b)_{1,1}.
+  \]
+  For each $a$, by definition of $C_\mu(k_0+a)$,
+  \[
+    \sum_{b=0}^{a-1} K_\mu(k_0+a, k_0+b)_{1,1} \;=\; 1 - C_\mu(k_0+a)_{1,1} - \sum_{j=0}^{k_0-1} K_\mu(k_0+a, j)_{1,1}.
+  \]
+  Here $|C_\mu(k_0+a)_{1,1}| \le \frob{C_\mu(k_0+a)} \le \frac{B}{\sqrt{t_a}}$, and by Cauchy--Schwarz over $j < k_0$,
+  \[
+    \left|\sum_{j=0}^{k_0-1} K_\mu(k_0+a, j)_{1,1}\right|
+    \;\le\; \sqrt{k_0 \sum_{j=0}^{k_0-1} \frob{K_\mu(k_0+a, j)}^2}
+    \;\le\; \frac{\sqrt{k_0 V d}}{\sqrt{t_a}}.
+  \]
+  Moreover, $\sum_{a=0}^{m-1} t_a^{-3/2} \le \sum_{n=1}^{k_0+m} n^{-3/2} \le 1 + \frac{1^{-1/2}}{1/2} = 3$ by the telescoping bound of Lemma~\ref{lem:S-op} with $\sigma_0 = 1/4$ (\code{sum\_Ico\_rpow\_neg\_three\_halves\_le}). Summing over $a$ yields
+  \[
+    |g_m(1/2)| \;\ge\; \operatorname{Re} g_m(1/2) \;\ge\; \kappa - \frac{3(\kappa - 1)\bigl(B + \sqrt{k_0 V d}\bigr)}{Z_m^2}.
+  \]
+\end{enumerate}
+
+Applying Proposition~\ref{prop:hadamard} at $x_0 = \frac{1}{2}$ with interpolation weight $\theta := \frac{1/2 - 1/4}{2 V d - 1/4} = \frac{1}{8 V d - 1} \in (0, 1)$ produces (\code{mellin\_hadamard\_block\_bound})
+\[
+  \kappa - \frac{3(\kappa - 1)\bigl(B + \sqrt{k_0 V d}\bigr)}{Z_m^2}
+  \;\le\; \bigl(\kappa\sqrt{2 V d}\bigr)^{1 - \theta}\, 2^\theta.
+\]
+By Oresme's dyadic grouping $\sum_{n=0}^{2^p - 1} \frac{1}{n+1} \ge 1 + \frac{p}{2}$ (\hashcode{harmonic_two_pow_ge}), we have $Z_m^2 \to \infty$ as $m \to \infty$ (\hashcode{harmonicTail_diverges}). Sending $m \to \infty$ gives
+\[
+  \kappa \;\le\; \kappa^{1 - \theta}\,(2 V d)^{(1-\theta)/2}\, 2^\theta.
+\]
+Dividing both sides by $\kappa^{1-\theta}$ and raising to the positive power $1/\theta = 8 V d - 1$ (observing $\frac{1 - \theta}{2\theta} = \frac{8 V d - 2}{2} = 4 V d - 1$) yields $\kappa \le 2(2 V d)^{4 V d - 1}$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main} parts~(4)(c), (2), and~(3)]
+\emph{Part~(4)(c)} (\hashcode{stronglyConvex_hadamard_kappa_bound}): Suppose $0 < \mu < L$, $V \ge 1$, and $\limsup_{t\to\infty} \mathcal{E}_{t+1}(\mathrm{alg}, \mu) / R_{t+1}^*(\mu) < \ofReal(V)$. Pick $r \in (0, V)$ strictly above the $\limsup$. As in the proof of Theorem~\ref{thm:tier1}, Proposition~\ref{prop:pr-upper} yields an index $k_0$ such that $\mathcal{E}_{k+1}(\mathrm{alg}, \mu) \le \ofReal\bigl(\frac{V\sigma^2 d}{2(k+1)}\bigr)$ for all $k \ge k_0$. Lemma~\ref{lem:shift-elim} at $\lambda \in \{\mu, L\}$ with $B := \sqrt{V\sigma^2 d^2 / (\mu D^2)}$ then feeds directly into Theorem~\ref{thm:hadamard-kappa} to give $L/\mu \le 2(2Vd)^{4Vd-1}$.
+
+\emph{Part~(2) --- Claim~(I) for $\mu = 0$} (\code{smooth\_unbounded\_gap}): Suppose for contradiction that for some $C \in \R$ and $T_0 \in \N$, $\mathcal{E}_t(\mathrm{alg}, 0) \le \ofReal(C)\cdot R_t^*(0)$ for all $t \ge \max(T_0, 1)$. Let $C_+ := \max(1, C)$ and set
+\[
+  V \;:=\; C_+\,\frac{L D^2 + \sigma^2 d}{\sigma^2 d} \;\ge\; 1.
+\]
+By Proposition~\ref{prop:pr-upper} (smooth bound~\eqref{eq:pr-smooth}), every $k \ge T_0$ satisfies
+\[
+  \mathcal{E}_{k+1}(\mathrm{alg}, 0) \;\le\; \ofReal(C_+)\cdot \ofReal\!\left(\frac{L D^2 + \sigma^2 d}{2(k+1)}\right)
+  \;=\; \ofReal\!\left(\frac{V \sigma^2 d}{2(k+1)}\right).
+\]
+Now choose $\kappa := 2(2 V d)^{4 V d - 1} + 1 > 1$ and $\mu := L/\kappa \in (0, L)$. Because both $0 < \mu \le L$ and $0 < L \le L$ lie inside $\PLS(d, 0, L, D, \sigma)$, Lemma~\ref{lem:shift-elim} applies at $\lambda \in \{\mu, L\}$ with $B := \sqrt{V\sigma^2 d^2 / (\mu D^2)}$ for all $k \ge T_0$. Theorem~\ref{thm:hadamard-kappa} then forces $\kappa = L/\mu \le 2(2 V d)^{4 V d - 1} = \kappa - 1$, a contradiction.
+
+\emph{Part~(3) --- Claim~(II) for $\mu = 0$} (\code{smooth\_limsup\_eq\_top}): If the $\limsup$ were finite, say $L_{\mathrm{val}} < \infty$, setting $C := L_{\mathrm{val}} + 1$ would give $T_0$ such that $\mathcal{E}_{k+1}(\mathrm{alg}, 0) / R_{k+1}^*(0) < \ofReal(C)$ for all $k \ge T_0$. Multiplying by $R_{k+1}^*(0) \in (0, \infty)$ (Propositions~\ref{prop:pr-upper} and~\ref{prop:lecam-lower}) yields $\mathcal{E}_t(\mathrm{alg}, 0) \le \ofReal(C) R_t^*(0)$ for all $t \ge T_0 + 1$, contradicting part~(2).
+\end{proof}
+
+\section{Exact Asymptotic Optimality at \texorpdfstring{$\kappa = 1$ ($\mu = L$)}{kappa = 1 (mu = L)} via Discrete van~Trees}\label{sec:sharpness}
+
+Finally, we prove part~(5) of Theorem~\ref{thm:main}. Observe that at $\mu = L$ ($\kappa = 1$), the literal inequalities in parts~(4)(b)--(c) degenerate to the trivial bounds $\limsup \ge 1$ and $1 \le 2(2Vd)^{4Vd-1}$; the substantive boundary question is whether \emph{strict} $> 1$ asymptotic separation (Claim~(II)) persists at $\kappa = 1$. We prove that it does not: harmonic-stepsize non-adaptive SGD attains exact worst-case risk $\sigma^2 d/(2k)$ and exact asymptotic ratio $\limsup_{t\to\infty} \mathcal{E}_{t+1}(\mathrm{alg}_{\mathrm{harm}}, L) / R_{t+1}^*(L) = 1$. Proving $\limsup \le 1$ requires sharpening the constant of Proposition~\ref{prop:lecam-lower} ($\approx \frac{\sigma^2 d}{8t}$, which would only bound the ratio by $4$) to the exact Fisher-information leading constant $\frac{\sigma^2 d}{2t}(1 - o(1))$, which we accomplish completely elementarily via a finite-sum discrete van~Trees inequality on the fixed-support Bernoulli family.
+
+\begin{proposition}[Exact zero-bias risk of harmonic-stepsize SGD at $\mu = L$]\label{prop:sharpness}
+Let $d \ge 1$, $L > 0$, $D, \sigma \in \R$, and define the non-adaptive algorithm $\mathrm{alg}_{\mathrm{harm}}$ (\code{sgdHarmonic d L}) by
+\[
+  b_k \;:=\; 0, \qquad
+  A_{k,j} \;:=\; \begin{cases} -\dfrac{1}{L(j+1)}\, I_d, & j < k,\\[0.5em] 0, & j \ge k. \end{cases}
+\]
+Then for every $k \ge 1$ (\code{kappa\_eq\_one\_sharpness}, \code{kappa\_eq\_one\_risk\_eq}),
+\[
+  \mathcal{E}_{k+1}(\mathrm{alg}_{\mathrm{harm}}, L) \;=\; \ofReal\!\left(\frac{\sigma^2 d}{2 k}\right).
+\]
+\end{proposition}
+
+\begin{proof}
+Let $P \in \PLS(d, L, L, D, \sigma)$. Since $L \le \mathrm{eig}_r \le L$ for all $r$, the Hessian is isotropic $H = L I_d$, so $F(w) - F(w^*) = \frac{L}{2}\norm{w - w^*}_2^2$, $\nabla f(w; \xi) = L(w - w^*) - \varepsilon(\xi)$, and Assumption~(3) tested at $e_i$ gives $\E[\varepsilon_i(\xi)^2] \le \sigma^2 L$. We prove by induction on $m \in \{1, \dots, k\}$ that along every trajectory $\boldsymbol{\xi}$,
+\[
+  w_m(\boldsymbol{\xi}) - w^* \;=\; \frac{1}{L m}\sum_{j=0}^{m-1} \varepsilon(\xi_j).
+\]
+For $m = 1$, $w_0 = 0$ so $w_1 - w^* = -\frac{1}{L}(L(-w^*) - \varepsilon(\xi_0)) - w^* = \frac{1}{L}\varepsilon(\xi_0)$. For the inductive step $m \to m + 1$, noting $A_{m+1, j} = A_{m, j}$ for $j < m$ gives $w_{m+1} = w_m - \frac{1}{L(m+1)} g_m$, whence
+\[
+  w_{m+1} - w^* \;=\; \left(1 - \frac{1}{m+1}\right)(w_m - w^*) + \frac{1}{L(m+1)}\varepsilon(\xi_m)
+  \;=\; \frac{1}{L(m+1)}\sum_{j=0}^{m} \varepsilon(\xi_j).
+\]
+In particular, the bias vanishes identically for every $m \ge 1$. Applying bias-variance orthogonality (\code{sum\_\allowbreak trajProb\_\allowbreak affine\_sq}) at $m = k$ yields
+\[
+  \mathrm{queryRisk}(\mathrm{alg}_{\mathrm{harm}}, P, k+1)
+  \;=\; \frac{L}{2}\sum_{i=1}^d \sum_{j=0}^{k-1} \frac{\E[\varepsilon_i(\xi_j)^2]}{L^2 k^2}
+  \;\le\; \frac{L}{2}\cdot d \cdot k \cdot \frac{\sigma^2 L}{L^2 k^2} \;=\; \frac{\sigma^2 d}{2 k},
+\]
+so $\mathcal{E}_{k+1}(\mathrm{alg}_{\mathrm{harm}}, L) \le \ofReal(\frac{\sigma^2 d}{2k})$. Conversely, evaluating on $P_{\mathrm{rad}}(L, 0) \in \PLS(d, L, L, D, \sigma)$ (\hashcode{sgdHarmonic_rademacher_zero_risk}), where $\varepsilon_i(\xi)^2 = \sigma^2 L$ identically, turns the inequality into equality $\mathrm{queryRisk}(\mathrm{alg}_{\mathrm{harm}}, P_{\mathrm{rad}}(L, 0), k+1) = \frac{\sigma^2 d}{2k}$, giving $\mathcal{E}_{k+1}(\mathrm{alg}_{\mathrm{harm}}, L) = \ofReal(\frac{\sigma^2 d}{2k})$.
+\end{proof}
+
+\begin{proposition}[Sharp Fisher-information minimax lower bound via discrete van~Trees]\label{prop:van-trees}
+For all $d \ge 1$, $t \ge 1$, $L > 0$, $\mu \le L$, $D > 0$, $\sigma > 0$, and every $\delta_0 \in (0, \frac{1}{2})$ satisfying $\frac{4\sigma^2 d}{L}\delta_0^2 \le D^2$, one has (\code{minimaxRate\_ge\_van\_trees})
+\begin{equation}\label{eq:van-trees}
+  R_t^*(\mu) \;\ge\; \ofReal\!\left(\frac{2 \sigma^2 d}{\dfrac{4 t}{1 - 4\delta_0^2} + \dfrac{54}{\delta_0^2}}\right).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Fix an integer $M \ge 2$, let $h := \delta_0 / M$, $\alpha := \frac{4 h^2}{1 - 4\delta_0^2}$, and assume $t\alpha < 1$. Define the uniform grid $u(m) := (m - M) h \in [-\delta_0, \delta_0]$ ($0 \le m \le 2M$) and the triangular-squared prior weights (\code{vtWeight})
+\[
+  w(m) \;:=\; \begin{cases} m^2, & m \le M,\\ (2M - m)^2, & M < m \le 2M,\\ 0, & m > 2M, \end{cases}
+  \qquad Z_M \;:=\; \sum_{m=1}^{2M-1} w(m),
+  \qquad \pi(m) \;:=\; \frac{w(m)}{Z_M}.
+\]
+Then $\pi(0) = \pi(2M) = 0$, $\sum_{m=1}^{2M-1}\pi(m) = 1$, and by induction on $M$ (\code{sum\_sq\_ge\_cube\_div\_three}, \code{vtZ\_ge}), $Z_M \ge \sum_{m=1}^{M} m^2 \ge \frac{M^3}{3}$, whence $\pi(1) = \frac{1}{Z_M} \le \frac{3}{M^3}$. Moreover, for every $1 \le m < 2M$, checking the three cases $m < M$, $m = M$, and $m > M$ gives $\frac{(w(m+1) - w(m))^2}{w(m)} \le 9$ (\code{vtWeight\_diff\_sq\_div\_le}), so
+\[
+  \sum_{m=1}^{2M-1} \frac{(\pi(m+1) - \pi(m))^2}{\pi(m)}
+  \;=\; \frac{1}{Z_M}\sum_{m=1}^{2M-1}\frac{(w(m+1)-w(m))^2}{w(m)}
+  \;\le\; \frac{18 M}{M^3 / 3} \;=\; \frac{54}{M^2},
+\]
+and telescoping the identity $\frac{\pi(m+1)^2}{\pi(m)} = \pi(m) + 2(\pi(m+1) - \pi(m)) + \frac{(\pi(m+1)-\pi(m))^2}{\pi(m)}$ with $\pi(2M) = 0$ gives $\sum_{m=1}^{2M-1}\frac{\pi(m+1)^2}{\pi(m)} = 1 - 2\pi(1) + \sum_{m=1}^{2M-1}\frac{(\pi(m+1)-\pi(m))^2}{\pi(m)} \le 1 + \frac{54}{M^2}$.
+
+Let $P_m(\mathbf{x}) := \prod_{j=1}^t q_{u(m)}(x_j) > 0$ on $\{\mathrm{false}, \mathrm{true}\}^t$ and $g(m, \mathbf{x}) := \pi(m) P_m(\mathbf{x})$. Set $v(0) := u(1)$, $v(m) := u(m)$ ($m \ge 1$), and $d(0, \mathbf{x}) := g(1, \mathbf{x})$, $d(m, \mathbf{x}) := g(m, \mathbf{x})$ ($m \ge 1$), so $d(m, \mathbf{x}) > 0$ for all $0 \le m < 2M$. For any estimator $a : \{\mathrm{false}, \mathrm{true}\}^t \to \R$, exact finite-difference summation by parts using $u(m+1) = u(m) + h$ and $g(0, \mathbf{x}) = g(2M, \mathbf{x}) = 0$ yields
+\[
+  \sum_{m=0}^{2M-1}\sum_{\mathbf{x}} (a(\mathbf{x}) - v(m))\bigl(g(m+1, \mathbf{x}) - g(m, \mathbf{x})\bigr)
+  \;=\; h\sum_{k=2}^{2M-1}\sum_{\mathbf{x}} g(k, \mathbf{x})
+  \;=\; h\bigl(1 - \pi(1)\bigr).
+\]
+By Cauchy--Schwarz on $\{0, \dots, 2M-1\} \times \{\mathrm{false}, \mathrm{true}\}^t$,
+\[
+  h^2\bigl(1 - \pi(1)\bigr)^2 \;\le\; A_{\mathrm{mse}} \cdot J,
+\]
+where:
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+  \item Defining the normalized prior $\tilde\pi(k) := \frac{\pi(k+1) + \mathbf{1}_{k=0}\pi(1)}{1 + \pi(1)}$ on $k \in \{0, \dots, 2M-2\}$ ($\sum_k \tilde\pi(k) = 1$), combining the $m = 0$ and $m = 1$ terms gives
+  \[
+    A_{\mathrm{mse}} \;:=\; \sum_{m=0}^{2M-1}\sum_{\mathbf{x}} (a(\mathbf{x}) - v(m))^2 d(m, \mathbf{x})
+    \;=\; \bigl(1 + \pi(1)\bigr)\sum_{k=0}^{2M-2}\tilde\pi(k)\sum_{\mathbf{x}} P_{k+1}(\mathbf{x})\bigl(a(\mathbf{x}) - u(k+1)\bigr)^2.
+  \]
+  \item Splitting off $m = 0$ (which contributes $\pi(1)$) and expanding the square for $1 \le m \le 2M-1$ gives
+  \begin{align*}
+    J \;&:=\; \sum_{m=0}^{2M-1}\sum_{\mathbf{x}}\frac{(g(m+1,\mathbf{x}) - g(m,\mathbf{x}))^2}{d(m,\mathbf{x})} \\
+    &\;=\; \pi(1) + \sum_{m=1}^{2M-1}\!\left[\frac{(\pi(m+1)-\pi(m))^2}{\pi(m)} + \frac{\pi(m+1)^2}{\pi(m)}\!\left(\sum_{\mathbf{x}}\frac{P_{m+1}(\mathbf{x})^2}{P_m(\mathbf{x})} - 1\right)\right].
+  \end{align*}
+  By the exact $1$-bit Bernoulli $\chi^2$ identity $\sum_{b} \frac{q_{u+h}(b)^2}{q_u(b)} = 1 + \frac{4 h^2}{1 - 4 u^2}$ (\code{bernBitProb\_chi2\_step}) and factorization across $t$ i.i.d.\ bits, $\sum_{\mathbf{x}} \frac{P_{m+1}(\mathbf{x})^2}{P_m(\mathbf{x})} = \bigl(1 + \frac{4 h^2}{1 - 4 u(m)^2}\bigr)^t \le (1 + \alpha)^t$. Since $(1 - t\alpha)(1+\alpha)^t \le (1-\alpha)^t(1+\alpha)^t = (1-\alpha^2)^t \le 1$ by Bernoulli's inequality (\code{one\_add\_pow\_sub\_one\_le}), we have $(1+\alpha)^t - 1 \le \frac{t\alpha}{1 - t\alpha}$, whence
+  \[
+    \frac{J}{h^2} \;\le\; \frac{\pi(1)}{h^2} + \frac{54}{\delta_0^2} + \left(1 + \frac{54}{M^2}\right)\frac{4 t}{(1 - 4\delta_0^2)(1 - t\alpha)} \;=:\; \bar J_M.
+  \]
+\end{enumerate}
+Dividing by $h^2(1+\pi(1))\bar J_M$ gives the $1$D discrete van~Trees bound $\sum_{k=0}^{2M-2}\tilde\pi(k)\sum_{\mathbf{x}} P_{k+1}(\mathbf{x})(a(\mathbf{x})-u(k+1))^2 \ge c_M := \frac{(1-\pi(1))^2}{(1+\pi(1))\bar J_M}$ (\hashcode{discrete_van_trees_1d_bernoulli}).
+
+Tensorizing over coordinates $i \in \{1, \dots, d\}$ with the product prior $W(s) := \prod_{r=1}^d \tilde\pi(s_r)$ on $s \in \{0, \dots, 2M-2\}^d$ and instances $P_s := P_{\mathrm{bern}}(L, u(s+1)) \in \PLS(d, \mu, L, D, \sigma)$ (valid because $|u(s_i+1)| \le \delta_0 < \frac{1}{2}$ and $\sum_{i=1}^d \frac{4\sigma^2}{L} u(s_i+1)^2 \le \frac{4\sigma^2 d}{L}\delta_0^2 \le D^2$) yields $\sum_s W(s)\,\mathrm{detRisk}(A, P_s) \ge 2\sigma^2 d\,c_M$ for every deterministic $A$ (\hashcode{det_minimax_lower_bound_van_trees}), and commuting the finite $W$-average with the countable seed sum gives $R_t^*(\mu) \ge \ofReal(2\sigma^2 d\,c_M)$ for every sufficiently large $M$ (\hashcode{minimaxRate_ge_van_trees_M}). Since $\pi(1) \le 3/M^3$, $\pi(1)/h^2 \le 3/(M\delta_0^2)$, and $t\alpha = O(M^{-2})$ as $M \to \infty$, we have $c_M \to \bigl(\frac{4t}{1-4\delta_0^2} + \frac{54}{\delta_0^2}\bigr)^{-1}$, which yields~\eqref{eq:van-trees}.
+\end{proof}
+
+\begin{corollary}[Exact asymptotic ratio $1$ at $\kappa = 1$]\label{cor:kappa1-opt}
+For all $d \ge 1$ and $L, D, \sigma > 0$ (\code{kappa\_\allowbreak eq\_\allowbreak one\_\allowbreak limsup\_\allowbreak eq\_\allowbreak one}),
+\[
+  \limsup_{t \to \infty} \frac{\mathcal{E}_{t+1}(\mathrm{alg}_{\mathrm{harm}}, L)}{R_{t+1}^*(L)} \;=\; 1.
+\]
+\end{corollary}
+
+\begin{proof}
+For the upper bound $\limsup \le 1$, fix any $r > 1$ and set $\varepsilon := r - 1 > 0$. Choose $\delta_0 \in (0, \min(\frac{1}{4}, \frac{\sqrt{L}\,D}{2\sigma\sqrt{d}}))$ small enough that $4\delta_0^2 \le \frac{\varepsilon}{2 + \varepsilon}$, so $\frac{1}{1 - 4\delta_0^2} \le 1 + \frac{\varepsilon}{2}$. For every $t \ge 1$, Propositions~\ref{prop:sharpness} and~\ref{prop:van-trees} (at horizon $t + 1$) give
+\[
+  \frac{\mathcal{E}_{t+1}(\mathrm{alg}_{\mathrm{harm}}, L)}{R_{t+1}^*(L)}
+  \;\le\; \ofReal\!\left(\frac{\sigma^2 d / (2 t)}{2\sigma^2 d / \bigl(\frac{4(t+1)}{1 - 4\delta_0^2} + \frac{54}{\delta_0^2}\bigr)}\right)
+  \;=\; \ofReal\!\left(\frac{1}{1 - 4\delta_0^2} + \frac{1}{t}\!\left(\frac{1}{1 - 4\delta_0^2} + \frac{27}{2\delta_0^2}\right)\right).
+\]
+For all sufficiently large $t$, the right-hand side is at most $\ofReal(r)$, hence $\limsup \le \ofReal(r)$ for every $r > 1$, so $\limsup \le 1$.
+
+For the lower bound $\limsup \ge 1$, combining Proposition~\ref{prop:sharpness} with Proposition~\ref{prop:pr-upper} at $\mu = L$ ($R_{t+1}^*(L) \le \ofReal(\frac{\sigma^2 d}{2(t+1)} + \frac{L D^2}{2(t+1)^2})$) yields, for every $t \ge 1$,
+\[
+  \frac{\mathcal{E}_{t+1}(\mathrm{alg}_{\mathrm{harm}}, L)}{R_{t+1}^*(L)}
+  \;\ge\; \ofReal\!\left(\frac{t + 1}{t}\cdot \frac{1}{1 + \dfrac{L D^2}{\sigma^2 d (t + 1)}}\right).
+\]
+For any $r \in (0, 1)$, the right-hand side exceeds $\ofReal(r)$ for all sufficiently large $t$, forcing $\limsup \ge 1$. Combining both bounds proves $\limsup = 1$ and completes part~(5) of Theorem~\ref{thm:main}.
+\end{proof}
+
+\section{Lean 4 Formalization, Kernel Audit, and Companion Scripts}\label{sec:lean}
+
+Every mathematical definition, lemma, proposition, theorem, and corollary in Sections~\ref{sec:intro}--\ref{sec:sharpness}---specifically Definition~\ref{def:model}, Theorem~\ref{thm:main}, Definition~\ref{def:instances}, Propositions~\ref{prop:pr-upper}--\ref{prop:lecam-lower}, Lemmas~\ref{lem:rademacher-error}--\ref{lem:shift-elim}, Proposition~\ref{prop:resolvent}, Lemmas~\ref{lem:pythag}--\ref{lem:trace-V}, Theorem~\ref{thm:tier1}, Lemma~\ref{lem:5pt-lap}, Proposition~\ref{prop:hadamard}, Lemma~\ref{lem:S-op}, Theorem~\ref{thm:hadamard-kappa}, Propositions~\ref{prop:sharpness}--\ref{prop:van-trees}, and Corollary~\ref{cor:kappa1-opt}---has been formalized from scratch and machine-checked in Lean~4.27.0 in the standalone file \code{Proof.lean} (8{,}335 lines, 465{,}685 bytes). By contrast, the prior-art discussion and companion-script numbers in Section~\ref{subsec:prior-art}(b)--(c) and Remarks~\ref{rem:scope}(i)--(iv) (including the measure-theoretic transfer beyond finite support and discrete seeds, the fixed-$\kappa$ Claim~(I) falsity observation, the computational $2$-pole $O(\sqrt{\kappa})$ complement, and the enumeration of open sub-cases) are mathematical/literature commentary and are \emph{not} formalized in \code{Proof.lean}. Table~\ref{tab:audit} summarizes the kernel and axiom audit.
+
+\emph{Availability and scope of the check.} The Lean source \code{Proof.lean} (SHA-256 in Table~\ref{tab:audit}) is publicly available, together with the Lake project files pinning the Lean and Mathlib versions and the two scripts described at the end of this section, at \companionrepo.
+The kernel and axiom check summarized in Table~\ref{tab:audit} was produced by the author's local build script and is not reproduced in this document; readers can re-run \code{\#print axioms} on the main declaration.
+
+\begin{table}[ht]
+\centering\small
+\caption{Lean~4 kernel and standard-axioms audit summary for \code{Proof.lean}.}\label{tab:audit}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.71\textwidth}@{}}
+\toprule
+\textbf{Audit Field} & \textbf{Verified Value} \\
+\midrule
+Lean Toolchain & \code{Lean 4.27.0} (\code{x86\_64-w64-windows-gnu}, commit \hashcode{db93fe1608548721853390a10cd40580fe7d22ae}, Release) \\
+Source File & \code{Proof.lean} (8{,}335 lines, 465{,}685 bytes) \\
+File SHA-256 & \hashcode{5ae5f94c772505062e8795be6cb8d4f881318970d44fc4b02f153f1fbd5aa9d4} \\
+Audit Timestamp (UTC) & \code{2026-12-05T00:31:17.629085+00:00} (\code{passed: true}, \code{return\_code: 0}) \\
+Audited Declaration & \code{SolveAll.\allowbreak NonAdaptiveAlgorithmsQueryBadPoints} (lines~8274--8333) \\
+Static / Escape-Hatch Scan & \code{static\_issues: []}, \code{sorry\_warning\_detected: false}, \code{stdout\_panic\_count: 0}; zero code occurrences of \code{sorry}, \code{admit}, \code{axiom}, \code{native\_decide}, \code{unsafe}, \code{implemented\_by}, \code{partial}, \code{opaque} \\
+Axioms Used & Strictly \code{[propext, Classical.\allowbreak choice, Quot.\allowbreak sound]} (\code{axiom\_issues: []}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:mapping} maps every theorem and major intermediate result in this manuscript to its exact declaration and line range in \code{Proof.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Exact correspondence between manuscript results and Lean~4 declarations in \code{Proof.lean}.}\label{tab:mapping}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.49\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
+\toprule
+\textbf{Manuscript Result} & \textbf{Lean~4 Declaration(s)} & \textbf{Lines in \code{Proof.lean}} \\
+\midrule
+Definition~\ref{def:model} & \code{StochConvexProblem}, \code{InLSClass}, \code{FirstOrderAlgorithm}, \code{RandFirstOrderAlgorithm}, \code{minimaxRate}, \code{NonAdaptiveAlgorithm}, \code{supNonAdaptiveRisk} & L217--L431 \\
+\addlinespace[0.3em]
+Definition~\ref{def:instances} & \code{rademacherLSInstance}, \code{rademacherLSInstance\_inLSClass}, \code{bernoulliLSInstance}, \code{bernoulliLSInstance\_inLSClass} & L491--L1042 \\
+\addlinespace[0.3em]
+Proposition~\ref{prop:pr-upper} & \code{polyakRuppertSGD}, \code{polyakRuppertSGD\_risk\_bound}, \code{minimaxRate\_le\_smooth}, \code{minimaxRate\_le\_stronglyConvex} & L1203--L1750 \\
+\addlinespace[0.3em]
+Proposition~\ref{prop:lecam-lower} & \code{leCam\_pointwise}, \code{leCam\_1d\_bernoulli}, \code{det\_minimax\_lower\_bound}, \code{minimaxRate\_pos} & L1756--L2266 \\
+\addlinespace[0.3em]
+Lemma~\ref{lem:rademacher-error}, Prop.~\ref{prop:resolvent}, Lemma~\ref{lem:shift-elim} & \code{K\_mat}, \code{nonAdaptiveQueryFin\_rademacher\_error}, \code{K\_mat\_resolvent}, \code{K\_mat\_resolvent\_kappa}, \code{nonAdaptiveQueryRisk\_rademacher}, \code{extract\_row\_and\_bias\_bounds} & L2281--L2840 \\
+\addlinespace[0.3em]
+Lemmas~\ref{lem:pythag}--\ref{lem:trace-V}, Theorem~\ref{thm:tier1} & \code{delta\_mat\_pythagorean}, \code{trace\_resolvent\_V\_identity}, \code{trace\_obstruction\_step\_k}, \code{trace\_obstruction\_eps\_lower}, \code{stronglyConvex\_limsup\_ge\_trace\_bound} & L2957--L3841 \\
+\addlinespace[0.3em]
+Lemma~\ref{lem:5pt-lap}, Prop.~\ref{prop:hadamard} & \code{quad\_four\_point\_normSq}, \code{exp\_quad\_sum\_local\_quad}, \code{no\_interior\_max\_of\_local\_quad}, \code{hadamard\_three\_lines\_exp\_sum} & L4839--L5323 \\
+\addlinespace[0.3em]
+Lemma~\ref{lem:S-op}, Theorem~\ref{thm:hadamard-kappa} & \code{S\_op}, \code{S\_op\_inverse\_identity}, \code{S\_op\_normSq\_le}, \code{mellin\_test\_at\_half\_ge}, \code{mellin\_hadamard\_block\_bound}, \code{hadamard\_kappa\_bound} & L5441--L6343 \\
+\addlinespace[0.3em]
+Theorem~\ref{thm:main} (2), (3), (4)(c) & \code{stronglyConvex\_hadamard\_kappa\_bound}, \code{smooth\_unbounded\_gap}, \code{smooth\_limsup\_eq\_top} & L6349--L6541 \\
+\addlinespace[0.3em]
+Proposition~\ref{prop:sharpness} & \code{sgdHarmonic}, \code{kappa\_eq\_one\_sharpness}, \code{sgdHarmonic\_\allowbreak rademacher\_\allowbreak zero\_\allowbreak risk}, \code{kappa\_eq\_one\_risk\_eq} & L6545--L6875 \\
+\addlinespace[0.3em]
+Proposition~\ref{prop:van-trees} & \code{vtWeight}, \code{bernBitProb\_chi2\_step}, \code{discrete\_\allowbreak van\_\allowbreak trees\_\allowbreak 1d\_\allowbreak bernoulli}, \code{det\_\allowbreak minimax\_\allowbreak lower\_\allowbreak bound\_\allowbreak van\_\allowbreak trees}, \code{minimaxRate\_\allowbreak ge\_\allowbreak van\_\allowbreak trees} & L6879--L8051 \\
+\addlinespace[0.3em]
+Corollary~\ref{cor:kappa1-opt} & \code{kappa\_eq\_one\_limsup\_eq\_one} & L8056--L8243 \\
+\addlinespace[0.3em]
+Theorem~\ref{thm:main} (all 5 parts) & \code{SolveAll.\allowbreak NonAdaptiveAlgorithmsQueryBadPoints} & L8274--L8333 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two standalone Python scripts are provided in the companion repository \companionrepo solely as reproducible computational companions (none of the proofs in Theorem~\ref{thm:main} rely on numerical computation): \hashcode{scripts/scout.py} (verifying the non-smooth SCO Cutkosky/FTRL and diameter-free FTL bounds, the $2$-pole $O(\sqrt{\kappa})$ filter, and the constrained single-projection boundary check; exit code~\code{0}) and \hashcode{scripts/explore_verify_final.py} (verifying the $2$-state $O(1)$-memory $O(\sqrt{\kappa})$ recursion via exact $2\times 2$ Lyapunov dynamics up to $\kappa = 1024$, $T = 50{,}000$, plus floating-point checks of the $d = 3$ block-resolvent and shift-elimination identities; exit code~\code{0}).
+
+\FloatBarrier
+
+\section*{AI use and verification statement}
+The mathematical arguments, the Lean~4 formalization \code{Proof.lean}, the scripts \code{scout.py} and \code{explore\_\allowbreak verify\_\allowbreak final.py}, and drafts of this manuscript were produced by Google Gemini~4 Neon (via Google Antigravity agents) working under the author's direction. Anthropic Claude (Claude Opus~5.5) was used for read-only mathematical, statement-fidelity and citation audits and for applying the resulting corrections. AI systems are not authors of this work. The Lean proofs were checked by the Lean kernel as described in Section~\ref{sec:lean}; Section~\ref{subsec:prior-art}, Remark~\ref{rem:scope} and the numerical results of the companion scripts are not machine-checked. The author has read the manuscript and checked the Lean statement of Theorem~\ref{thm:main} against the paper. The author takes full responsibility for the content.
+
+\par\medskip\noindent\href{https://hexagonmath.org/2612.01041v1}{Original version on Hexagon.}\par\medskip
+\begin{thebibliography}{99}
+
+\bibitem{AllenZhu2018}
+Z.~Allen-Zhu,
+\emph{How to make the gradients small stochastically: Even faster convex and nonconvex SGD},
+Advances in Neural Information Processing Systems \textbf{31} (NeurIPS 2018);
+preprint \code{arXiv:1801.02982}.
+
+\bibitem{BachMoulines2013}
+F.~R.~Bach and E.~Moulines,
+\emph{Non-strongly-convex smooth stochastic approximation with convergence rate $O(1/n)$},
+Advances in Neural Information Processing Systems \textbf{26} (NeurIPS 2013).
+
+\bibitem{Cutkosky2019}
+A.~Cutkosky,
+\emph{Anytime online-to-batch, optimism and acceleration},
+Proceedings of the 36th International Conference on Machine Learning (ICML 2019), PMLR \textbf{97}, 1446--1454;
+preprint \code{arXiv:1903.00974} (titled \emph{Anytime online-to-batch conversions, optimism, and acceleration}).
+
+\bibitem{Defazio2024}
+A.~Defazio, X.~Yang, H.~Mehta, K.~Mishchenko, A.~Khaled, and A.~Cutkosky,
+\emph{The road less scheduled},
+Advances in Neural Information Processing Systems \textbf{37} (NeurIPS 2024), 9974--10007;
+preprint \code{arXiv:2405.15682}.
+
+\bibitem{Foster2019}
+D.~J.~Foster, A.~Sekhari, O.~Shamir, N.~Srebro, K.~Sridharan, and B.~Woodworth,
+\emph{The complexity of making the gradient small in stochastic convex optimization},
+Proceedings of the 32nd Conference on Learning Theory (COLT 2019), PMLR \textbf{99}, 1319--1345;
+preprint \code{arXiv:1902.04686}.
+
+\bibitem{GeCOLT2019}
+R.~Ge, P.~Jain, S.~M.~Kakade, R.~Kidambi, D.~M.~Nagaraj, and P.~Netrapalli,
+\emph{Open problem: Do good algorithms necessarily query bad points?},
+Proceedings of the 32nd Conference on Learning Theory (COLT 2019), PMLR \textbf{99}, 3190--3193.
+
+\bibitem{GeNeurIPS2019}
+R.~Ge, S.~M.~Kakade, R.~Kidambi, and P.~Netrapalli,
+\emph{The step decay schedule: A near optimal, geometrically decaying learning rate procedure for least squares},
+Advances in Neural Information Processing Systems \textbf{32} (NeurIPS 2019);
+preprint \code{arXiv:1904.12838}.
+
+\bibitem{Harvey2019}
+N.~J.~A.~Harvey, C.~Liaw, Y.~Plan, and S.~Randhawa,
+\emph{Tight analyses for non-smooth stochastic gradient descent},
+Proceedings of the 32nd Conference on Learning Theory (COLT 2019), PMLR \textbf{99}, 1579--1613;
+preprint \code{arXiv:1812.05217}.
+
+\bibitem{Jain2019}
+P.~Jain, D.~Nagaraj, and P.~Netrapalli,
+\emph{Making the last iterate of SGD information theoretically optimal},
+Proceedings of the 32nd Conference on Learning Theory (COLT 2019), PMLR \textbf{99}, 1752--1755;
+preprint \code{arXiv:1904.12443}.
+
+\bibitem{KornowskiShamir2026}
+G.~Kornowski and O.~Shamir,
+\emph{Gradient descent's last iterate is often (slightly) suboptimal},
+preprint (April 2026; rev.\ October 2026), \code{arXiv:2604.13870}.
+
+\bibitem{KungurtsevShikhman2021}
+V.~Kungurtsev and V.~Shikhman,
+\emph{Regularized quasi-monotone method for stochastic optimization},
+Optim.\ Lett.\ \textbf{17} (2023), no.~5, 1215--1228 (online 2022);
+\href{https://doi.org/10.1007/s11590-022-01931-4}{doi:10.1007/s11590-022-01931-4};
+preprint \code{arXiv:2107.03779}.
+
+\bibitem{LiLiuOrabona2022}
+X.~Li, M.~Liu, and F.~Orabona,
+\emph{On the last iterate convergence of momentum methods},
+Proceedings of the 33rd International Conference on Algorithmic Learning Theory (ALT 2022), PMLR \textbf{167}, 699--717;
+preprint \code{arXiv:2102.07002}.
+
+\bibitem{NemirovskyYudin1983}
+A.~S.~Nemirovsky and D.~B.~Yudin,
+\emph{Problem Complexity and Method Efficiency in Optimization},
+John Wiley, 1983.
+
+\bibitem{NesterovShikhman2015}
+Yu.~Nesterov and V.~Shikhman,
+\emph{Quasi-monotone subgradient methods for nonsmooth convex minimization},
+J.\ Optim.\ Theory Appl.\ \textbf{165} (2015), no.~3, 917--940.
+\href{https://doi.org/10.1007/s10957-014-0677-5}{doi:10.1007/s10957-014-0677-5}.
+
+\bibitem{PolyakJuditsky1992}
+B.~T.~Polyak and A.~B.~Juditsky,
+\emph{Acceleration of stochastic approximation by averaging},
+SIAM J.\ Control Optim.\ \textbf{30} (1992), no.~4, 838--855.
+\href{https://doi.org/10.1137/0330046}{doi:10.1137/0330046}.
+
+\bibitem{RobbinsMonro1951}
+H.~Robbins and S.~Monro,
+\emph{A stochastic approximation method},
+Ann.\ Math.\ Statist.\ \textbf{22} (1951), no.~3, 400--407.
+\href{https://doi.org/10.1214/aoms/1177729586}{doi:10.1214/aoms/1177729586}.
+
+\bibitem{Ruppert1988}
+D.~Ruppert,
+\emph{Efficient estimations from a slowly convergent Robbins--Monro process},
+Tech.\ Report, ORIE, Cornell University, 1988.
+
+\bibitem{ShamirZhang2013}
+O.~Shamir and T.~Zhang,
+\emph{Stochastic gradient descent for non-smooth optimization: Convergence results and optimal averaging schemes},
+Proceedings of the 30th International Conference on Machine Learning (ICML 2013), PMLR \textbf{28}(1), 71--79;
+preprint \code{arXiv:1212.1824}.
+
+\bibitem{SolveAllCOLT19}
+SolveAll Open Problem Repository,
+\emph{Do Good Algorithms Necessarily Query Bad Points?} (third-party restatement of~\cite{GeCOLT2019}; login-gated, accessed 2026),
+problem ID \code{solveall:\allowbreak colt-2019-\allowbreak do-good-\allowbreak algorithms-\allowbreak necessarily-\allowbreak query-\allowbreak bad-points},
+\url{https://solveall.org/problem/colt-2019-do-good-algorithms-necessarily-query-bad-points}.
+
+\bibitem{Tao2020}
+W.~Tao, Z.~Pan, G.~Wu, and Q.~Tao,
+\emph{Primal averaging: A new gradient evaluation step to attain the optimal individual convergence},
+IEEE Trans.\ Cybernetics \textbf{50} (2020), no.~2, 835--845 (early access 2018).
+\href{https://doi.org/10.1109/tcyb.2018.2874332}{doi:10.1109/tcyb.2018.2874332}.
+
+\bibitem{Tao2021}
+W.~Tao, W.~Li, Z.~Pan, and Q.~Tao,
+\emph{Gradient descent averaging and primal-dual averaging for strongly convex optimization},
+Proceedings of the AAAI Conference on Artificial Intelligence \textbf{35} (2021), no.~11, 9843--9850.
+\href{https://doi.org/10.1609/aaai.v35i11.17183}{doi:10.1609/aaai.v35i11.17183}.
+
+\bibitem{ZamaniGlineur2025}
+M.~Zamani and F.~Glineur,
+\emph{Exact convergence rate of the last iterate in subgradient methods},
+SIAM J.\ Optim.\ \textbf{35} (2025), no.~3, 2182--2201.
+\href{https://doi.org/10.1137/24M1717762}{doi:10.1137/24M1717762}.
+
+\end{thebibliography}
+
+\end{document}
